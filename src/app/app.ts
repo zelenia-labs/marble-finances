@@ -62,6 +62,12 @@ export class App implements OnDestroy {
     { label: 'Revert', type: 'slate', action: () => this.store.confirmRevert() }
   ]);
 
+  unloadButtons = computed<ModalButton[]>(() => [
+    { label: 'Cancel', type: 'secondary', action: () => this.store.closeUnloadModal() },
+    { label: 'Unload', type: 'danger', action: () => this.store.confirmUnload(false) },
+    { label: 'Download & Unload', type: 'slate', action: () => this.store.confirmUnload(true) },
+  ]);
+
   constructor() {
     effect(() => {
       const compare = this.store.compareState();
@@ -546,7 +552,8 @@ export class App implements OnDestroy {
   }
 
   unloadData() {
-    this.store.unloadData();
+    this.isOverflowOpen.set(false);
+    this.store.promptUnload();
   }
 
   createFreshPortfolio() {

@@ -83,3 +83,149 @@ describe('FinanceStore: Changelog & Undo Functionality', () => {
     expect(store.changelog()[49].label).toBe('Action 59');
   });
 });
+
+describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
+  let store: InstanceType<typeof FinanceStore>;
+  let mockPersistence: {
+    loadMainState: ReturnType<typeof vi.fn>;
+    loadChangelog: ReturnType<typeof vi.fn>;
+    saveMainState: ReturnType<typeof vi.fn>;
+    saveChangelog: ReturnType<typeof vi.fn>;
+    sanitizeMonths: ReturnType<typeof vi.fn>;
+    unloadData: ReturnType<typeof vi.fn>;
+    exportData: ReturnType<typeof vi.fn>;
+    importData: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    mockPersistence = {
+      loadMainState: vi.fn().mockReturnValue(null),
+      loadChangelog: vi.fn().mockReturnValue([]),
+      saveMainState: vi.fn(),
+      saveChangelog: vi.fn(),
+      sanitizeMonths: vi.fn((m) => m),
+      unloadData: vi.fn(),
+      exportData: vi.fn(),
+      importData: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        FinanceStore,
+        { provide: FinancePersistenceService, useValue: mockPersistence },
+      ],
+    });
+    store = TestBed.inject(FinanceStore);
+  });
+
+  it('should initialize with hasUnsavedChanges set to false', () => {
+    expect(store.hasUnsavedChanges()).toBe(false);
+    expect(store.isUnloadModalOpen()).toBe(false);
+  });
+
+  it('should mark hasUnsavedChanges as true on recordChange, updateActionItem, setMarbleMultiplier, confirmCustomColor, undo, and confirmRevert', () => {
+    store.recordChange('Initial');
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.exportData();
+    expect(store.hasUnsavedChanges()).toBe(false);
+
+    store.addActionItem(0);
+    const addedId = store.months()[0].actionItems.at(-1)!.id;
+    store.exportData();
+    expect(store.hasUnsavedChanges()).toBe(false);
+
+    store.updateActionItem(0, addedId, 'Updated action');
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.exportData();
+    store.setMarbleMultiplier(2000);
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.exportData();
+    store.confirmCustomColor();
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.recordChange('Second');
+    store.exportData();
+    expect(store.hasUnsavedChanges()).toBe(false);
+
+    store.undo();
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.exportData();
+    const target = store.changelog()[0];
+    store.promptRevert(target);
+    store.confirmRevert();
+    expect(store.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('should reset hasUnsavedChanges to false on exportData', () => {
+    store.recordChange('Change 1');
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.exportData();
+    expect(mockPersistence.exportData).toHaveBeenCalledTimes(1);
+    expect(store.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('should unload immediately on promptUnload when there are no unsaved changes', () => {
+    expect(store.hasUnsavedChanges()).toBe(false);
+    expect(store.months().length).toBeGreaterThan(0);
+
+    store.promptUnload();
+
+    expect(store.isUnloadModalOpen()).toBe(false);
+    expect(mockPersistence.unloadData).toHaveBeenCalledTimes(1);
+    expect(store.months()).toEqual([]);
+  });
+
+  it('should open unload confirmation modal on promptUnload when there are unsaved changes', () => {
+    store.recordChange('Unsaved edit');
+    const initialLength = store.months().length;
+
+    store.promptUnload();
+
+    expect(store.isUnloadModalOpen()).toBe(true);
+    expect(mockPersistence.unloadData).not.toHaveBeenCalled();
+    expect(store.months().length).toBe(initialLength);
+  });
+
+  it('should close unload modal without unloading on closeUnloadModal', () => {
+    store.recordChange('Unsaved edit');
+    store.promptUnload();
+    expect(store.isUnloadModalOpen()).toBe(true);
+
+    store.closeUnloadModal();
+
+    expect(store.isUnloadModalOpen()).toBe(false);
+    expect(mockPersistence.unloadData).not.toHaveBeenCalled();
+    expect(store.months().length).toBeGreaterThan(0);
+  });
+
+  it('should unload without exporting on confirmUnload(false)', () => {
+    store.recordChange('Unsaved edit');
+    store.promptUnload();
+
+    store.confirmUnload(false);
+
+    expect(mockPersistence.exportData).not.toHaveBeenCalled();
+    expect(mockPersistence.unloadData).toHaveBeenCalledTimes(1);
+    expect(store.isUnloadModalOpen()).toBe(false);
+    expect(store.hasUnsavedChanges()).toBe(false);
+    expect(store.months()).toEqual([]);
+  });
+
+  it('should export and then unload on confirmUnload(true)', () => {
+    store.recordChange('Unsaved edit');
+    store.promptUnload();
+
+    store.confirmUnload(true);
+
+    expect(mockPersistence.exportData).toHaveBeenCalledTimes(1);
+    expect(mockPersistence.unloadData).toHaveBeenCalledTimes(1);
+    expect(store.isUnloadModalOpen()).toBe(false);
+    expect(store.hasUnsavedChanges()).toBe(false);
+    expect(store.months()).toEqual([]);
+  });
+});
