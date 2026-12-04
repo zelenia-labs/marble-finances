@@ -9,7 +9,40 @@ import { FinanceStore } from './store/finance.store';
 describe('App Component — Zoom Functionality', () => {
   let fixture: ComponentFixture<App>;
   let component: App;
-  let mockStore: unknown;
+  let mockStore: {
+    months: ReturnType<typeof signal<unknown[]>>;
+    monthsByYear: ReturnType<typeof signal<unknown[]>>;
+    compareState: ReturnType<typeof signal<null>>;
+    isTimelineOpen: ReturnType<typeof signal<boolean>>;
+    activeMenuId: ReturnType<typeof signal<null>>;
+    isAddModalOpen: ReturnType<typeof signal<boolean>>;
+    isDeleteModalOpen: ReturnType<typeof signal<boolean>>;
+    isCompareModalOpen: ReturnType<typeof signal<boolean>>;
+    forwardTarget: ReturnType<typeof signal<null>>;
+    isSettingsOpen: ReturnType<typeof signal<boolean>>;
+    isChartsModalOpen: ReturnType<typeof signal<boolean>>;
+    isCompareRibbonVisible: ReturnType<typeof signal<boolean>>;
+    activeTimelineIndex: ReturnType<typeof signal<number>>;
+    changelog: ReturnType<typeof signal<unknown[]>>;
+    changelogInverse: ReturnType<typeof signal<unknown[]>>;
+    isHistoryOpen: ReturnType<typeof signal<boolean>>;
+    isRevertModalOpen: ReturnType<typeof signal<boolean>>;
+    revertTarget: ReturnType<typeof signal<null>>;
+    isUnloadModalOpen: ReturnType<typeof signal<boolean>>;
+    hasUnsavedChanges: ReturnType<typeof signal<boolean>>;
+    monthStats: ReturnType<typeof signal<Map<string, unknown>>>;
+    autoApplyForward: ReturnType<typeof signal<boolean>>;
+    setActiveTimelineIndex: ReturnType<typeof vi.fn>;
+    toggleTimeline: ReturnType<typeof vi.fn>;
+    toggleHistory: ReturnType<typeof vi.fn>;
+    undo: ReturnType<typeof vi.fn>;
+    promptRevert: ReturnType<typeof vi.fn>;
+    closeRevertModal: ReturnType<typeof vi.fn>;
+    confirmRevert: ReturnType<typeof vi.fn>;
+    promptUnload: ReturnType<typeof vi.fn>;
+    closeUnloadModal: ReturnType<typeof vi.fn>;
+    confirmUnload: ReturnType<typeof vi.fn>;
+  };
   let mockTooltip: unknown;
 
   beforeEach(async () => {
@@ -34,6 +67,8 @@ describe('App Component — Zoom Functionality', () => {
       isHistoryOpen: signal(false),
       isRevertModalOpen: signal(false),
       revertTarget: signal(null),
+      isUnloadModalOpen: signal(false),
+      hasUnsavedChanges: signal(false),
       monthStats: signal(new Map()),
       autoApplyForward: signal(false),
       setActiveTimelineIndex: vi.fn(),
@@ -43,6 +78,9 @@ describe('App Component — Zoom Functionality', () => {
       promptRevert: vi.fn(),
       closeRevertModal: vi.fn(),
       confirmRevert: vi.fn(),
+      promptUnload: vi.fn(),
+      closeUnloadModal: vi.fn(),
+      confirmUnload: vi.fn(),
     };
 
     mockTooltip = {
@@ -142,5 +180,45 @@ describe('App Component — Zoom Functionality', () => {
       component.zoomIn();
     }
     expect(component.scale()).toBe(4);
+  });
+
+  it('should close overflow menu and call promptUnload when unloadData is triggered', () => {
+    component.isOverflowOpen.set(true);
+
+    component.unloadData();
+
+    expect(component.isOverflowOpen()).toBe(false);
+    expect(mockStore.promptUnload).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render unload confirmation modal and handle Cancel, Unload, and Download & Unload actions', () => {
+    mockStore.isUnloadModalOpen.set(true);
+    fixture.detectChanges();
+
+    const modals = fixture.debugElement.queryAll(By.css('app-modal'));
+    const unloadModal = modals.find((m) =>
+      m.nativeElement.textContent.includes('Unload Portfolio?'),
+    );
+    expect(unloadModal).toBeDefined();
+
+    const buttons = unloadModal!.queryAll(By.css('button'));
+    const cancelBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Cancel');
+    const unloadBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Unload');
+    const downloadAndUnloadBtn = buttons.find(
+      (b) => b.nativeElement.textContent.trim() === 'Download & Unload',
+    );
+
+    expect(cancelBtn).toBeDefined();
+    expect(unloadBtn).toBeDefined();
+    expect(downloadAndUnloadBtn).toBeDefined();
+
+    cancelBtn!.triggerEventHandler('click', null);
+    expect(mockStore.closeUnloadModal).toHaveBeenCalledTimes(1);
+
+    unloadBtn!.triggerEventHandler('click', null);
+    expect(mockStore.confirmUnload).toHaveBeenCalledWith(false);
+
+    downloadAndUnloadBtn!.triggerEventHandler('click', null);
+    expect(mockStore.confirmUnload).toHaveBeenCalledWith(true);
   });
 });

@@ -164,6 +164,12 @@
     widthClass="w-full max-w-sm" [buttons]="revertButtons()" (dismiss)="store.closeRevertModal()">
   </app-modal>
 
+  <!-- Unload Confirmation Modal -->
+  <app-modal [isOpen]="store.isUnloadModalOpen()" [title]="'Unload Portfolio?'"
+    [description]="'You have unsaved changes in your portfolio. Would you like to download a backup before unloading?'"
+    widthClass="w-full max-w-lg" [buttons]="unloadButtons()" (dismiss)="store.closeUnloadModal()">
+  </app-modal>
+
   <div #tooltipPopover popover="manual"
     class="fixed z-9999 pointer-events-none bg-white px-4 py-2 rounded-[14px] border border-gray-200/50 shadow-xl flex items-center gap-2"
     style="position: fixed; top: 0; left: 0; margin: 0; width: max-content">
