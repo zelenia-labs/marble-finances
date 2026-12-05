@@ -20,7 +20,11 @@ export class TooltipService {
             return;
         }
         
-        const target = event instanceof MouseEvent ? (event.currentTarget as HTMLElement) : event;
+        const target = event instanceof MouseEvent ? (event.currentTarget as HTMLElement | null) : event;
+        if (!target) {
+            this.hide();
+            return;
+        }
         this.label.set(text);
         this.currentAnchor.set(target);
         

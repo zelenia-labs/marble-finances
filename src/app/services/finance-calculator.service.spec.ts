@@ -1,0 +1,125 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MonthRecord } from '../store/finance.store';
+import { FinanceCalculatorService } from './finance-calculator.service';
+
+describe('FinanceCalculatorService', () => {
+  let service: FinanceCalculatorService;
+
+  const sampleMonths: MonthRecord[] = [
+    {
+      id: 'jan_2026',
+      date: 'January 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      actionItems: [],
+      assetCategories: [
+        {
+          id: 'cat_cash',
+          label: 'Cash',
+          color: 'bg-asset-blue',
+          assets: [{ id: 'a1', label: 'Checking', val: 20 }],
+        },
+        {
+          id: 'cat_inv',
+          label: 'Investments',
+          color: 'bg-asset-green',
+          assets: [{ id: 'a2', label: 'ETF', val: 80 }],
+        },
+      ],
+    },
+    {
+      id: 'feb_2026',
+      date: 'February 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      actionItems: [],
+      assetCategories: [
+        {
+          id: 'cat_cash',
+          label: 'Cash',
+          color: 'bg-asset-blue',
+          assets: [{ id: 'a1', label: 'Checking', val: 25 }],
+        },
+        {
+          id: 'cat_inv',
+          label: 'Investments',
+          color: 'bg-asset-green',
+          assets: [{ id: 'a2', label: 'ETF', val: 95 }],
+        },
+        {
+          id: 'cat_ret',
+          label: 'Retirement',
+          color: 'bg-asset-purple',
+          assets: [{ id: 'a3', label: '401k', val: 30 }],
+        },
+      ],
+    },
+  ];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [FinanceCalculatorService],
+    });
+    service = TestBed.inject(FinanceCalculatorService);
+  });
+
+  it('should sum asset values across categories', () => {
+    expect(service.sumAssets(sampleMonths[0].assetCategories)).toBe(100);
+    expect(service.sumAssets(sampleMonths[1].assetCategories)).toBe(150);
+    expect(service.sumAssets([])).toBe(0);
+  });
+
+  it('should group months by year and compute YTD growth', () => {
+    const groups = service.groupMonthsByYear(sampleMonths);
+    expect(groups.length).toBe(1);
+    expect(groups[0].year).toBe('2026');
+    expect(groups[0].items.length).toBe(2);
+    expect(groups[0].ytd).toBeCloseTo(50, 2);
+  });
+
+  it('should calculate MTM, YTD, liquid net worth, and cash vs investments percentages', () => {
+    const stats = service.calculateMonthStats(sampleMonths);
+    const jan = stats.get('jan_2026')!;
+    const feb = stats.get('feb_2026')!;
+
+    expect(jan.currentTotal).toBe(100);
+    expect(jan.mtm).toBe(0);
+    expect(jan.ytd).toBe(0);
+    expect(jan.cashPercent).toBeCloseTo(20, 2);
+    expect(jan.investmentsPercent).toBeCloseTo(80, 2);
+    expect(jan.liquidNetWorth).toBe(100);
+
+    expect(feb.currentTotal).toBe(150);
+    expect(feb.mtm).toBeCloseTo(50, 2);
+    expect(feb.ytd).toBeCloseTo(50, 2);
+    expect(feb.liquidNetWorth).toBe(150);
+    expect(feb.cashPercent).toBeCloseTo((25 / 150) * 100, 2);
+    expect(feb.investmentsPercent).toBeCloseTo((125 / 150) * 100, 2);
+  });
+
+  it('should handle zero baselines without dividing by zero', () => {
+    const zeroMonths: MonthRecord[] = [
+      { ...sampleMonths[0], id: 'z1', assetCategories: [] },
+      { ...sampleMonths[1], id: 'z2', assetCategories: [] },
+    ];
+    const stats = service.calculateMonthStats(zeroMonths);
+    expect(stats.get('z2')!.mtm).toBe(0);
+    expect(stats.get('z2')!.ytd).toBe(0);
+    expect(stats.get('z2')!.cashPercent).toBe(0);
+  });
+
+  it('should format composition and total value chart datasets', () => {
+    const chart = service.formatChartData(sampleMonths);
+    expect(chart.labels).toEqual(['January 2026', 'February 2026']);
+    expect(chart.totalValueData).toEqual([100, 150]);
+    expect(chart.compositionDatasets.length).toBe(3);
+    expect(chart.compositionDatasets[0].fill).toBe('origin');
+    expect(chart.compositionDatasets[1].fill).toBe('-1');
+    expect(chart.compositionDatasets[2].data).toEqual([0, 30]);
+  });
+});

@@ -12,10 +12,12 @@ import {
   computed,
 } from '@angular/core';
 import { ComparisonOverlayComponent } from './components/comparison-overlay/comparison-overlay.component';
+import { AppHeaderComponent } from './components/header/app-header.component';
 import { AddAssetModalComponent } from './components/modals/add-asset-modal.component';
 import { CompareSelectModalComponent } from './components/modals/compare-select-modal.component';
 import { DeleteModalComponent } from './components/modals/delete-modal.component';
 import { ForwardModalComponent } from './components/modals/forward-modal.component';
+import { ImportGuideModalComponent } from './components/modals/import-guide-modal.component';
 import { MonthBoardComponent } from './components/month-board/month-board.component';
 import { PortfolioChartsModalComponent } from './components/portfolio-charts-modal/portfolio-charts-modal.component';
 import { SettingsModalComponent } from './components/settings-modal/settings-modal.component';
@@ -23,16 +25,19 @@ import { ModalComponent, ModalButton } from './components/modals/modal.component
 import { TimelinePanelComponent } from './components/panel/timeline-panel.component';
 import { HistoryPanelComponent } from './components/panel/history-panel.component';
 import { TooltipService } from './services/tooltip.service';
-import { FinanceStore } from './store/finance.store';
+import { FinanceStore, formatHumanUSD } from './store/finance.store';
+import { CANVAS_SCALE } from './utils/canvas-scale.token';
 import { calculateCenteringCoordinates } from './utils/geometry.utils';
 
 @Component({
   selector: 'app-root',
   imports: [
     NgOptimizedImage,
+    AppHeaderComponent,
     AddAssetModalComponent,
     DeleteModalComponent,
     ForwardModalComponent,
+    ImportGuideModalComponent,
     TimelinePanelComponent,
     HistoryPanelComponent,
     MonthBoardComponent,
@@ -43,7 +48,7 @@ import { calculateCenteringCoordinates } from './utils/geometry.utils';
     ModalComponent,
     DecimalPipe,
   ],
-
+  providers: [{ provide: CANVAS_SCALE, useFactory: () => inject(App).scale }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   host: {
@@ -55,7 +60,6 @@ export class App implements OnDestroy {
   tooltipService = inject(TooltipService);
 
   readonly mainArea = viewChild.required<ElementRef<HTMLElement>>('mainArea');
-  readonly chartsModal = viewChild.required(PortfolioChartsModalComponent);
 
   revertButtons = computed<ModalButton[]>(() => [
     { label: 'Cancel', type: 'secondary', action: () => this.store.closeRevertModal() },
@@ -67,6 +71,37 @@ export class App implements OnDestroy {
     { label: 'Unload', type: 'danger', action: () => this.store.confirmUnload(false) },
     { label: 'Download & Unload', type: 'slate', action: () => this.store.confirmUnload(true) },
   ]);
+
+  deleteMonthDescription = computed(() => {
+    const idx = this.store.deleteMonthIndex();
+    if (idx === null) return '';
+    const month = this.store.months()[idx];
+    const name = month?.date || 'this month';
+    return `Are you sure you want to delete ${name}? All assets, cash flow items, and action items in this month will be removed.`;
+  });
+
+  deleteMonthButtons = computed<ModalButton[]>(() => [
+    { label: 'Cancel', type: 'secondary', action: () => this.store.closeDeleteMonthModal() },
+    { label: 'Delete Month', type: 'danger', action: () => this.store.confirmDeleteMonth() },
+  ]);
+
+  activeMonthSummary = computed(() => {
+    const months = this.store.months();
+    if (months.length === 0) return null;
+    const idx = Math.min(Math.max(0, this.store.activeTimelineIndex()), months.length - 1);
+    const month = months[idx];
+    const stats = this.store.monthStats().get(month.id);
+    if (!stats) return null;
+    const multiplier = this.store.marbleMultiplier();
+    return {
+      index: idx,
+      date: month.date,
+      totalFormatted: formatHumanUSD(stats.currentTotal, multiplier),
+      liquidFormatted: formatHumanUSD(stats.liquidNetWorth, multiplier),
+      mtm: stats.mtm,
+      ytd: stats.ytd,
+    };
+  });
 
   constructor() {
     effect(() => {
@@ -360,13 +395,18 @@ export class App implements OnDestroy {
     }
   }
 
-  centerOnBoard(board: HTMLElement, animate = true) {
-    const startScale = 0.28;
+  centerOnBoard(board: HTMLElement, animate = true, targetScale?: number) {
     const viewport = this.mainArea().nativeElement;
     const viewW = viewport.clientWidth;
     const viewH = viewport.clientHeight;
     const bWidth = board.offsetWidth;
     const bHeight = board.offsetHeight;
+
+    const fitScale =
+      bWidth > 0 && bHeight > 0
+        ? Math.min((viewH - 152) / bHeight, (viewW - 140) / bWidth)
+        : 0.42;
+    const startScale = targetScale ?? Math.min(Math.max(fitScale, 0.28), 0.52);
 
     let offsetL = 0;
     let offsetT = 0;
@@ -401,6 +441,39 @@ export class App implements OnDestroy {
       this.panY.set(targetPanY);
     }
     this.updateTransform();
+  }
+
+  focusMonthDetails(idx?: number) {
+    const months = this.store.months();
+    if (months.length === 0) return;
+    const targetIdx = idx ?? Math.min(Math.max(0, this.store.activeTimelineIndex()), months.length - 1);
+    const target = document.getElementById('month-board-' + targetIdx);
+    if (!target) return;
+    const board = (target.querySelector('app-month-board > section') as HTMLElement) || target;
+
+    const viewport = this.mainArea().nativeElement;
+    const viewW = viewport.clientWidth;
+    const focusScale = 0.78;
+
+    let offsetL = 0;
+    let offsetT = 0;
+    let el: HTMLElement | null = board;
+    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement;
+    while (el && el !== wrapper) {
+      offsetL += el.offsetLeft;
+      offsetT += el.offsetTop;
+      el = el.offsetParent as HTMLElement;
+    }
+
+    const targetPanX = Math.round(viewW * 0.14 - offsetL * focusScale);
+    const targetPanY = Math.round(96 - offsetT * focusScale);
+
+    this.scale.set(focusScale);
+    this.isAnimatingPan.set(true);
+    this.panX.set(targetPanX);
+    this.panY.set(targetPanY);
+    this.updateTransform();
+    setTimeout(() => this.isAnimatingPan.set(false), 550);
   }
 
   onMouseDown(e: MouseEvent) {
@@ -478,6 +551,7 @@ export class App implements OnDestroy {
   onDocumentClick() {
     if (this.store.activeMenuId()) this.store.setActiveMenuId(null);
     if (this.store.isTimelineOpen()) this.store.toggleTimeline();
+    if (this.store.isHistoryOpen()) this.store.toggleHistory();
     if (this.isOverflowOpen()) this.isOverflowOpen.set(false);
   }
 
@@ -488,11 +562,13 @@ export class App implements OnDestroy {
 
   toggleTimeline(evt: Event) {
     evt.stopPropagation();
+    this.isOverflowOpen.set(false);
     this.store.toggleTimeline();
   }
 
   toggleHistory(evt: Event) {
     evt.stopPropagation();
+    this.isOverflowOpen.set(false);
     this.store.toggleHistory();
   }
 
@@ -503,11 +579,13 @@ export class App implements OnDestroy {
 
   openAddModal(evt: Event) {
     evt.stopPropagation();
+    this.isOverflowOpen.set(false);
     this.store.openAddModal(this.store.months().length - 1);
   }
 
   openChartsModal(evt?: Event) {
     if (evt) evt.stopPropagation();
+    this.isOverflowOpen.set(false);
     this.store.toggleCharts(true);
   }
 
@@ -516,11 +594,13 @@ export class App implements OnDestroy {
   }
 
   openSettings() {
+    this.isOverflowOpen.set(false);
     this.store.setSettingsOpen(true);
   }
 
   openCompareModal(evt?: Event) {
     if (evt) evt.stopPropagation();
+    this.isOverflowOpen.set(false);
     this.store.openCompareModal();
   }
 
@@ -538,6 +618,7 @@ export class App implements OnDestroy {
   }
 
   exportData() {
+    this.isOverflowOpen.set(false);
     this.store.exportData();
   }
 
@@ -545,9 +626,11 @@ export class App implements OnDestroy {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
       this.isCanvasReady.set(false);
-      await this.store.importData(input.files[0]);
+      const result = await this.store.importFileWithReport(input.files[0]);
       input.value = '';
-      setTimeout(() => this.jumpToLatestMonth(false), 500);
+      if (result.valid) {
+        setTimeout(() => this.jumpToLatestMonth(false), 500);
+      }
     }
   }
 

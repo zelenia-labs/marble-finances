@@ -7,7 +7,6 @@ import {
   withMethods,
   withState,
 } from '@ngrx/signals';
-import { DEMO_DATA } from '../data/demo.data';
 import { FinanceCalculatorService } from '../services/finance-calculator.service';
 import { FinanceMutationService } from '../services/finance-mutation.service';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
@@ -137,6 +136,11 @@ export interface MarbleFinancesState {
   isRevertModalOpen: boolean;
   hasUnsavedChanges: boolean;
   isUnloadModalOpen: boolean;
+  deleteMonthIndex: number | null;
+  isImportModalOpen: boolean;
+  importModalTab: 'guide' | 'validator';
+  importInitialText: string;
+  importInitialFileName: string;
 }
 
 const initialState: MarbleFinancesState = {
@@ -172,6 +176,11 @@ const initialState: MarbleFinancesState = {
   isRevertModalOpen: false,
   hasUnsavedChanges: false,
   isUnloadModalOpen: false,
+  deleteMonthIndex: null,
+  isImportModalOpen: false,
+  importModalTab: 'guide',
+  importInitialText: '',
+  importInitialFileName: '',
 };
 
 /**
@@ -201,7 +210,7 @@ export const FinanceStore = signalStore(
   withMethods((store,
     persistence = inject(FinancePersistenceService)
   ) => ({
-    loadInitialState() {
+    async loadInitialState() {
       const savedState = persistence.loadMainState() as Partial<MarbleFinancesState> | null;
       const changelog = persistence.loadChangelog();
       if (savedState) {
@@ -211,6 +220,8 @@ export const FinanceStore = signalStore(
           hasUnsavedChanges: savedState.hasUnsavedChanges ?? changelog.length > 0,
         });
       } else {
+        const { DEMO_DATA } = await import('../data/demo.data');
+        if (store.months().length > 0) return;
         patchState(store, {
           months: DEMO_DATA.months,
           marbleMultiplier: DEMO_DATA.marbleMultiplier,
@@ -229,6 +240,7 @@ export const FinanceStore = signalStore(
         changelog: [],
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
+        deleteMonthIndex: null,
       });
     },
     createFreshPortfolio() {
@@ -246,6 +258,7 @@ export const FinanceStore = signalStore(
         changelog: [],
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
+        deleteMonthIndex: null,
       });
     },
     exportData() {
@@ -269,6 +282,66 @@ export const FinanceStore = signalStore(
           isUnloadModalOpen: false,
         });
       }
+    },
+    importValidatedPortfolio(data: ImportedPortfolio) {
+      patchState(store, {
+        months: data.months,
+        marbleMultiplier: data.marbleMultiplier || 1000,
+        customColors: data.customColors || [],
+        changelog: [],
+        hasUnsavedChanges: false,
+        isUnloadModalOpen: false,
+        isImportModalOpen: false,
+        importInitialText: '',
+        importInitialFileName: '',
+        activeTimelineIndex: Math.max(0, data.months.length - 1),
+      });
+    },
+    async importFileWithReport(file: File) {
+      const { result, rawText } = await persistence.importPortfolioWithReport(file, {
+        marbleMultiplier: store.marbleMultiplier(),
+      });
+      if (result.valid && result.portfolio) {
+        patchState(store, {
+          months: result.portfolio.months,
+          marbleMultiplier: result.portfolio.marbleMultiplier || store.marbleMultiplier(),
+          customColors: result.portfolio.customColors || [],
+          changelog: [],
+          hasUnsavedChanges: false,
+          isUnloadModalOpen: false,
+          isImportModalOpen: false,
+          importInitialText: '',
+          importInitialFileName: '',
+          activeTimelineIndex: Math.max(0, result.portfolio.months.length - 1),
+        });
+      } else {
+        patchState(store, {
+          isImportModalOpen: true,
+          importModalTab: 'validator',
+          importInitialText: rawText,
+          importInitialFileName: file.name,
+        });
+      }
+      return result;
+    },
+    openImportModal(
+      tab: 'guide' | 'validator' = 'guide',
+      initialText = '',
+      initialFileName = '',
+    ) {
+      patchState(store, {
+        isImportModalOpen: true,
+        importModalTab: tab,
+        importInitialText: initialText,
+        importInitialFileName: initialFileName,
+      });
+    },
+    closeImportModal() {
+      patchState(store, {
+        isImportModalOpen: false,
+        importInitialText: '',
+        importInitialFileName: '',
+      });
     },
     recordChange(label: string, details?: string) {
       const entry: ChangelogEntry = {
@@ -570,6 +643,42 @@ export const FinanceStore = signalStore(
     setCompareRibbonVisible(visible: boolean) { patchState(store, { isCompareRibbonVisible: visible }); },
     openCompareModal() { patchState(store, { isCompareModalOpen: true }); },
     closeCompareModal() { patchState(store, { isCompareModalOpen: false }); },
+    promptDeleteMonth(monthIndex: number) {
+      patchState(store, { deleteMonthIndex: monthIndex });
+    },
+    closeDeleteMonthModal() {
+      patchState(store, { deleteMonthIndex: null });
+    },
+    confirmDeleteMonth() {
+      const idx = store.deleteMonthIndex();
+      if (idx === null) return;
+      const currentMonths = store.months();
+      const removed = currentMonths[idx];
+      if (!removed) {
+        patchState(store, { deleteMonthIndex: null });
+        return;
+      }
+
+      const nextMonths = currentMonths.filter((_, i) => i !== idx);
+      const compare = store.compareState();
+      const clearCompare =
+        compare !== null &&
+        (compare.baseMonthId === removed.id || compare.targetMonthId === removed.id);
+
+      const nextActiveIdx =
+        nextMonths.length === 0
+          ? 0
+          : Math.min(Math.max(0, store.activeTimelineIndex()), nextMonths.length - 1);
+
+      patchState(store, {
+        months: nextMonths,
+        activeTimelineIndex: nextActiveIdx,
+        deleteMonthIndex: null,
+        compareState: clearCompare ? null : compare,
+        isCompareRibbonVisible: clearCompare ? false : store.isCompareRibbonVisible(),
+      });
+      store.recordChange('Deleted Month', `Removed ${removed.date}`);
+    },
   })),
   withComputed((store, calculator = inject(FinanceCalculatorService)) => ({
     monthsByYear: computed(() => calculator.groupMonthsByYear(store.months())),
@@ -579,7 +688,7 @@ export const FinanceStore = signalStore(
   })),
   withHooks((store, persistence = inject(FinancePersistenceService)) => ({
     onInit() {
-      store.loadInitialState();
+      void store.loadInitialState();
       effect(() => {
         const state = {
           months: persistence.sanitizeMonths(store.months()),

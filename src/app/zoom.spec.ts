@@ -30,6 +30,12 @@ describe('App Component — Zoom Functionality', () => {
     revertTarget: ReturnType<typeof signal<null>>;
     isUnloadModalOpen: ReturnType<typeof signal<boolean>>;
     hasUnsavedChanges: ReturnType<typeof signal<boolean>>;
+    deleteMonthIndex: ReturnType<typeof signal<number | null>>;
+    isImportModalOpen: ReturnType<typeof signal<boolean>>;
+    importModalTab: ReturnType<typeof signal<'guide' | 'validator'>>;
+    importInitialText: ReturnType<typeof signal<string>>;
+    importInitialFileName: ReturnType<typeof signal<string>>;
+    marbleMultiplier: ReturnType<typeof signal<number>>;
     monthStats: ReturnType<typeof signal<Map<string, unknown>>>;
     autoApplyForward: ReturnType<typeof signal<boolean>>;
     setActiveTimelineIndex: ReturnType<typeof vi.fn>;
@@ -42,6 +48,14 @@ describe('App Component — Zoom Functionality', () => {
     promptUnload: ReturnType<typeof vi.fn>;
     closeUnloadModal: ReturnType<typeof vi.fn>;
     confirmUnload: ReturnType<typeof vi.fn>;
+    exportData: ReturnType<typeof vi.fn>;
+    setSettingsOpen: ReturnType<typeof vi.fn>;
+    closeDeleteMonthModal: ReturnType<typeof vi.fn>;
+    confirmDeleteMonth: ReturnType<typeof vi.fn>;
+    openImportModal: ReturnType<typeof vi.fn>;
+    closeImportModal: ReturnType<typeof vi.fn>;
+    importValidatedPortfolio: ReturnType<typeof vi.fn>;
+    importFileWithReport: ReturnType<typeof vi.fn>;
   };
   let mockTooltip: unknown;
 
@@ -69,6 +83,12 @@ describe('App Component — Zoom Functionality', () => {
       revertTarget: signal(null),
       isUnloadModalOpen: signal(false),
       hasUnsavedChanges: signal(false),
+      deleteMonthIndex: signal(null),
+      isImportModalOpen: signal(false),
+      importModalTab: signal<'guide' | 'validator'>('guide'),
+      importInitialText: signal(''),
+      importInitialFileName: signal(''),
+      marbleMultiplier: signal(1000),
       monthStats: signal(new Map()),
       autoApplyForward: signal(false),
       setActiveTimelineIndex: vi.fn(),
@@ -81,6 +101,14 @@ describe('App Component — Zoom Functionality', () => {
       promptUnload: vi.fn(),
       closeUnloadModal: vi.fn(),
       confirmUnload: vi.fn(),
+      exportData: vi.fn(),
+      setSettingsOpen: vi.fn(),
+      closeDeleteMonthModal: vi.fn(),
+      confirmDeleteMonth: vi.fn(),
+      openImportModal: vi.fn(),
+      closeImportModal: vi.fn(),
+      importValidatedPortfolio: vi.fn(),
+      importFileWithReport: vi.fn(),
     };
 
     mockTooltip = {
@@ -109,7 +137,7 @@ describe('App Component — Zoom Functionality', () => {
   });
 
   it('should have zoom controls hidden by default', () => {
-    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-8.right-8'));
+    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-4.right-6'));
     expect(zoomControls).toBeNull();
     expect(component.isZoomControlsVisible()).toBe(false);
   });
@@ -120,7 +148,7 @@ describe('App Component — Zoom Functionality', () => {
     fixture.detectChanges();
 
     expect(component.isZoomControlsVisible()).toBe(true);
-    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-8.right-8'));
+    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-4.right-6'));
     expect(zoomControls).not.toBeNull();
   });
 
@@ -191,6 +219,40 @@ describe('App Component — Zoom Functionality', () => {
     expect(mockStore.promptUnload).toHaveBeenCalledTimes(1);
   });
 
+  it('should close overflow menu when toggling version history', () => {
+    component.isOverflowOpen.set(true);
+    const clickEvt = new MouseEvent('click');
+    const stopPropSpy = vi.spyOn(clickEvt, 'stopPropagation');
+
+    component.toggleHistory(clickEvt);
+
+    expect(stopPropSpy).toHaveBeenCalledTimes(1);
+    expect(component.isOverflowOpen()).toBe(false);
+    expect(mockStore.toggleHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('should close overflow menu when triggering exportData or openSettings', () => {
+    component.isOverflowOpen.set(true);
+    component.exportData();
+    expect(component.isOverflowOpen()).toBe(false);
+    expect(mockStore.exportData).toHaveBeenCalledTimes(1);
+
+    component.isOverflowOpen.set(true);
+    component.openSettings();
+    expect(component.isOverflowOpen()).toBe(false);
+    expect(mockStore.setSettingsOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('should close history panel on document click when open', () => {
+    mockStore.isHistoryOpen.set(true);
+    component.isOverflowOpen.set(true);
+
+    component.onDocumentClick();
+
+    expect(mockStore.toggleHistory).toHaveBeenCalledTimes(1);
+    expect(component.isOverflowOpen()).toBe(false);
+  });
+
   it('should render unload confirmation modal and handle Cancel, Unload, and Download & Unload actions', () => {
     mockStore.isUnloadModalOpen.set(true);
     fixture.detectChanges();
@@ -220,5 +282,52 @@ describe('App Component — Zoom Functionality', () => {
 
     downloadAndUnloadBtn!.triggerEventHandler('click', null);
     expect(mockStore.confirmUnload).toHaveBeenCalledWith(true);
+  });
+
+  it('should render the bottom floating summary dock with a Zoom In button when zoomed out', () => {
+    mockStore.months.set([
+      {
+        id: 'm1',
+        date: 'January 2026',
+        grossAnnual: '100',
+        netAnnual: '80',
+        netMonthly: '6',
+        flow: [],
+        assetCategories: [],
+        actionItems: [],
+      },
+    ]);
+    mockStore.monthStats.set(
+      new Map([
+        [
+          'm1',
+          {
+            mtm: 2.5,
+            ytd: 10.2,
+            currentTotal: 100,
+            cashPercent: 40,
+            investmentsPercent: 60,
+            liquidNetWorth: 80,
+          },
+        ],
+      ]),
+    );
+    component.scale.set(0.45);
+    fixture.detectChanges();
+
+    const dockWrapper = fixture.debugElement.query(By.css('.fixed.bottom-4'));
+    expect(dockWrapper).not.toBeNull();
+    const summaryAside = fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'));
+    expect(summaryAside).not.toBeNull();
+    expect(summaryAside.nativeElement.textContent).toContain('January 2026');
+    expect(summaryAside.nativeElement.textContent).toContain('$100K');
+    expect(summaryAside.nativeElement.textContent).not.toContain('Zoom In');
+
+    const monthZoomBtn = summaryAside.query(By.css('button'));
+    expect(monthZoomBtn.nativeElement.textContent.trim()).toBe('January 2026');
+    expect(monthZoomBtn.nativeElement.getAttribute('aria-label')).toBe('Zoom in to January 2026');
+    const focusSpy = vi.spyOn(component, 'focusMonthDetails');
+    monthZoomBtn.nativeElement.click();
+    expect(focusSpy).toHaveBeenCalledWith(0);
   });
 });

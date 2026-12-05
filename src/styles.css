@@ -121,6 +121,11 @@ input, textarea, [contenteditable] {
     pointer-events: auto;
 }
 
+[inert] .interactive-element,
+[inert] {
+    pointer-events: none !important;
+}
+
 .no-select {
     user-select: none;
     -webkit-user-select: none;

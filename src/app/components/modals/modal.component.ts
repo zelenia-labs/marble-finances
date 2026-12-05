@@ -11,6 +11,7 @@ export interface ModalButton {
   type?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'slate';
   action: () => void;
   disabled?: boolean;
+  align?: 'start' | 'end';
 }
 
 @Component({

@@ -1,6 +1,7 @@
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TooltipService } from '../../services/tooltip.service';
 import { FinanceStore } from '../../store/finance.store';
 import { ActionItemsComponent } from '../action-items/action-items.component';
 import { AssetCategoryComponent } from '../asset-category/asset-category.component';
@@ -26,6 +27,7 @@ import { SummaryAddonComponent } from '../summary-addon/summary-addon.component'
 export class MonthBoardComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
+  tooltipService = inject(TooltipService);
 
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
   assetCategories = computed(() => this.monthRecord().assetCategories);

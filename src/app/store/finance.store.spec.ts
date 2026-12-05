@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { FinanceStore } from './finance.store';
+import { FinanceStore, formatHumanUSD } from './finance.store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
 
@@ -7,7 +7,7 @@ describe('FinanceStore: Changelog & Undo Functionality', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let store: any;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const mockPersistence = {
       loadMainState: vi.fn().mockReturnValue(null),
       loadChangelog: vi.fn().mockReturnValue([]),
@@ -26,6 +26,7 @@ describe('FinanceStore: Changelog & Undo Functionality', () => {
       ]
     });
     store = TestBed.inject(FinanceStore);
+    await store.loadInitialState();
   });
 
   it('should initialize with an empty changelog if no session data exists', () => {
@@ -97,7 +98,7 @@ describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
     importData: ReturnType<typeof vi.fn>;
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     mockPersistence = {
       loadMainState: vi.fn().mockReturnValue(null),
       loadChangelog: vi.fn().mockReturnValue([]),
@@ -116,6 +117,7 @@ describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
       ],
     });
     store = TestBed.inject(FinanceStore);
+    await store.loadInitialState();
   });
 
   it('should initialize with hasUnsavedChanges set to false', () => {
@@ -227,5 +229,98 @@ describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
     expect(store.isUnloadModalOpen()).toBe(false);
     expect(store.hasUnsavedChanges()).toBe(false);
     expect(store.months()).toEqual([]);
+  });
+});
+
+describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
+  let store: InstanceType<typeof FinanceStore>;
+
+  beforeEach(async () => {
+    const mockPersistence = {
+      loadMainState: vi.fn().mockReturnValue(null),
+      loadChangelog: vi.fn().mockReturnValue([]),
+      saveMainState: vi.fn(),
+      saveChangelog: vi.fn(),
+      sanitizeMonths: vi.fn((m) => m),
+      unloadData: vi.fn(),
+      exportData: vi.fn(),
+      importData: vi.fn(),
+      importPortfolioWithReport: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        FinanceStore,
+        { provide: FinancePersistenceService, useValue: mockPersistence },
+      ],
+    });
+    store = TestBed.inject(FinanceStore);
+    await store.loadInitialState();
+  });
+
+  it('should format human-readable USD amounts accurately across scales', () => {
+    expect(formatHumanUSD(0.5, 1000)).toBe('$500');
+    expect(formatHumanUSD(25, 1000)).toBe('$25K');
+    expect(formatHumanUSD(2.99, 1000)).toBe('$3.0K');
+    expect(formatHumanUSD(1500, 1000)).toBe('$1.5M');
+  });
+
+  it('should compute monthsByYear, monthStats, and changelogInverse accurately', () => {
+    expect(store.monthsByYear().length).toBeGreaterThan(0);
+    expect(store.monthStats().size).toBe(store.months().length);
+    store.recordChange('First');
+    store.recordChange('Second');
+    expect(store.changelogInverse().map((c) => c.label)).toEqual(['Second', 'First']);
+  });
+
+  it('should rename a month inline and delete a month with confirmation', () => {
+    const initialCount = store.months().length;
+    const firstId = store.months()[0].id;
+    const secondId = store.months()[1].id;
+    store.startComparison(firstId, secondId);
+
+    store.promptForwardUpdate({
+      type: 'overview',
+      monthIdx: initialCount - 1,
+      field: 'date',
+      value: 'June 2026',
+      idx: 0,
+    });
+    expect(store.months()[initialCount - 1].date).toBe('June 2026');
+
+    store.promptDeleteMonth(0);
+    expect(store.deleteMonthIndex()).toBe(0);
+    store.closeDeleteMonthModal();
+    expect(store.deleteMonthIndex()).toBeNull();
+    expect(store.months().length).toBe(initialCount);
+
+    store.promptDeleteMonth(0);
+    store.confirmDeleteMonth();
+    expect(store.deleteMonthIndex()).toBeNull();
+    expect(store.months().length).toBe(initialCount - 1);
+    expect(store.compareState()).toBeNull();
+  });
+
+  it('should load validated portfolio cleanly via importValidatedPortfolio', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'custom_1',
+          date: 'June 2026',
+          grossAnnual: '100',
+          netAnnual: '80',
+          netMonthly: '6',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+      marbleMultiplier: 500,
+    });
+
+    expect(store.months().length).toBe(1);
+    expect(store.months()[0].date).toBe('June 2026');
+    expect(store.marbleMultiplier()).toBe(500);
+    expect(store.isImportModalOpen()).toBe(false);
   });
 });

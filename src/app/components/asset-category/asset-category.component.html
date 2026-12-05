@@ -90,9 +90,9 @@
 
         <!-- Inner layout container for the actual asset to restrict handle offset strictly to the asset body -->
         <div class="flex flex-col w-full group relative inner-asset-content">
-          <!-- Drag handle dots: explicit target for dragging - Expanded hit area -->
+          <!-- Drag handle dots: explicit target for dragging - Positioned strictly outside the asset spine -->
           <div
-            class="absolute -left-12 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-60 transition-opacity duration-150 flex gap-[3px] p-8 -ml-4"
+            class="absolute right-full mr-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-60 transition-opacity duration-150 flex gap-[3px] p-2"
             cdkDragHandle
           >
             <div class="flex flex-col gap-[3px]">
@@ -114,7 +114,7 @@
           <!-- Asset Category Info -->
           <div class="flex flex-row items-end gap-6 w-full">
             <!-- Flush Right Spine -->
-            <div class="flex flex-col items-end w-48 shrink-0 mb-0">
+            <div class="flex flex-col items-end w-48 shrink-0 mb-0 relative z-10">
               <!-- Interactive Value Span -->
               <span
                 contenteditable="true"
@@ -130,9 +130,14 @@
               <!-- Interactive Label Area -->
               <div
                 class="bg-label-yellow/50 px-3 py-1 mt-1.5 rounded-sm shadow-sm interactive-element relative"
+                [class.z-30]="
+                  store.activeMenuId() ===
+                  'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex
+                "
                 tabindex="0"
                 role="button"
                 [attr.aria-label]="sub.label + ' ' + formatUSD(sub.val)"
+                (mousedown)="$event.stopPropagation()"
                 (click)="
                   toggleMenu($event, 'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex)
                 "
@@ -148,7 +153,7 @@
                   (focus)="selectAll($event)"
                   (dblclick)="onDblClick($event)"
                   (mousedown)="$event.stopPropagation()"
-                  class="text-xs font-bold tracking-wide text-slate outline-none select-none inline-block min-w-[20px]"
+                  class="text-xs font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
                 >
                 </span>
 
@@ -241,9 +246,11 @@
       }}</span>
       <div
         class="bg-label-yellow px-5 py-2 mb-0.5 mt-2 rounded-sm shadow-sm interactive-element relative"
+        [class.z-30]="store.activeMenuId() === 'menu_main_' + monthIndex() + '_' + index()"
         tabindex="0"
         role="button"
         aria-label="Toggle category menu"
+        (mousedown)="$event.stopPropagation()"
         (click)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
         (keydown.enter)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
       >
@@ -255,7 +262,7 @@
           (focus)="selectAll($event)"
           (dblclick)="onDblClick($event)"
           (mousedown)="$event.stopPropagation()"
-          class="text-base font-bold tracking-wide text-slate outline-none select-none inline-block min-w-[20px]"
+          class="text-base font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
         >
         </span>
 

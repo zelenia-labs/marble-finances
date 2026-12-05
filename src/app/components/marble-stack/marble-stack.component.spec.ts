@@ -24,6 +24,7 @@ try {
 describe('MarbleStackComponent — Regression Tests', () => {
   let fixture: ComponentFixture<MarbleStackComponent>;
   let mockStore: unknown;
+  let mockTooltip: { show: ReturnType<typeof vi.fn>; hide: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     mockStore = {
@@ -32,6 +33,10 @@ describe('MarbleStackComponent — Regression Tests', () => {
       flowGridSize: signal(5),
       currentAccounted: signal(0),
       months: signal([]),
+    };
+    mockTooltip = {
+      show: vi.fn(),
+      hide: vi.fn(),
     };
 
     // Fix ReferenceError: localStorage is not defined in Vitest
@@ -49,7 +54,7 @@ describe('MarbleStackComponent — Regression Tests', () => {
       imports: [MarbleStackComponent],
       providers: [
         { provide: FinanceStore, useValue: mockStore },
-        { provide: TooltipService, useValue: { show: () => { /* no-op */ }, hide: () => { /* no-op */ } } }
+        { provide: TooltipService, useValue: mockTooltip }
       ]
     }).compileComponents();
 
@@ -299,6 +304,78 @@ describe('MarbleStackComponent — Regression Tests', () => {
       expect(grid!.y + grid!.height).toBeLessThan(vig!.y);
       expect(vig!.x).toBe(0);
       expect(grid!.x).toBe(0);
+    });
+  });
+
+  describe('Tooltip & Resilience Regressions', () => {
+    it('should cap cashflow simple grid rows at size when value rounds to pageSize (val = 24.9)', () => {
+      fixture.componentRef.setInput('val', 24.9);
+      fixture.componentRef.setInput('simple', true);
+      fixture.componentRef.setInput('maxTier', 'penta');
+      fixture.componentRef.setInput('useThresholdRounding', true);
+      fixture.componentRef.setInput('size', 5);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.marbleRows()).toBe(5);
+      const slots = fixture.componentInstance.gridSlots();
+      expect(slots.length).toBe(25);
+      const maxSlotVal = Math.max(...slots.map(s => s.baseValue + s.idx + 1));
+      expect(fixture.componentInstance.formatUSD(maxSlotVal)).toBe('$25K');
+    });
+
+    it('should compute accurate cashflow tooltip values for partial and multi-penta values', () => {
+      fixture.componentRef.setInput('val', 28);
+      fixture.componentRef.setInput('simple', true);
+      fixture.componentRef.setInput('maxTier', 'penta');
+      fixture.componentRef.setInput('useThresholdRounding', true);
+      fixture.componentRef.setInput('size', 5);
+      fixture.detectChanges();
+
+      const slot0 = fixture.componentInstance.gridSlots().find((s) => s.idx === 0)!;
+      expect(fixture.componentInstance.formatUSD(slot0.baseValue + slot0.idx + 0.5)).toBe('$25.5K');
+      expect(fixture.componentInstance.formatUSD(slot0.baseValue + slot0.idx + 1)).toBe('$26K');
+    });
+
+    it('should avoid floating-point drift in currentAccounted and baseForGrid (val = 402.99)', () => {
+      fixture.componentRef.setInput('val', 402.99);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.currentAccounted()).toBe(400);
+      expect(fixture.componentInstance.baseForGrid()).toBe(400);
+      expect(fixture.componentInstance.formatUSD(fixture.componentInstance.baseForGrid() + 1)).toBe('$401K');
+    });
+
+    it('should safely handle negative or NaN values without throwing RangeError', () => {
+      fixture.componentRef.setInput('val', -5);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.safeVal()).toBe(0);
+      expect(fixture.componentInstance.allElements().some(e => e.type === 'grid')).toBe(true);
+
+      fixture.componentRef.setInput('val', Number.NaN);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.safeVal()).toBe(0);
+      expect(fixture.componentInstance.pentaMarbleBlocksCount()).toBe(0);
+    });
+
+    it('should hide tooltip, clear hover state, and clamp negative amounts on block click', () => {
+      const emitted: number[] = [];
+      fixture.componentInstance.amountChanged.subscribe(v => emitted.push(v));
+      fixture.componentInstance.hoveredSlotIdx.set(3);
+
+      fixture.componentInstance.onBlockClick(-1);
+
+      expect(fixture.componentInstance.hoveredSlotIdx()).toBeNull();
+      expect(mockTooltip.hide).toHaveBeenCalled();
+      expect(emitted).toEqual([0]);
+    });
+
+    it('should handle null currentTarget in getHoverValue without throwing', () => {
+      const slot = fixture.componentInstance.gridSlots().find((s) => s.idx === 0)!;
+      const val = fixture.componentInstance.getHoverValue(
+        { currentTarget: null, clientX: 0 } as unknown as MouseEvent,
+        slot,
+      );
+      expect(val).toBe(1);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, computed, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, computed, input } from '@angular/core';
 
 import { FinanceStore, CashFlowItem, formatHumanUSD } from '../../store/finance.store';
 import { getColorProps } from '../../utils/color.util';
@@ -20,6 +20,16 @@ export class MonthlyCashFlowComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
   tooltip = inject(TooltipService);
+  private destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const timer of this.flowTimeoutMap.values()) {
+        clearTimeout(timer);
+      }
+      this.flowTimeoutMap.clear();
+    });
+  }
 
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
 
@@ -116,12 +126,16 @@ export class MonthlyCashFlowComponent {
   private flowTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
 
   updateAmount(index: number, val: number) {
+    const month = this.store.months()[this.monthIndex()];
+    const flowItem = month?.flow[index];
+    if (!flowItem) return;
+
     const action = {
       type: 'flowAmount' as const,
       monthIdx: this.monthIndex(),
       idx: index,
       value: val,
-      targetId: this.store.months()[this.monthIndex()].flow[index].id,
+      targetId: flowItem.id,
     };
 
     // OPTIMISTIC UI: Instant update for the blocks

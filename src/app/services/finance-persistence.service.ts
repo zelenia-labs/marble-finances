@@ -1,5 +1,10 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { ChangelogEntry, MonthRecord, ImportedPortfolio } from '../store/finance.store';
+import {
+  CsvImportOptions,
+  ImportValidationResult,
+  PortfolioImportService,
+} from './portfolio-import.service';
 
 @Injectable({
   providedIn: 'root',
@@ -7,6 +12,7 @@ import { ChangelogEntry, MonthRecord, ImportedPortfolio } from '../store/finance
 export class FinancePersistenceService {
   private readonly STORAGE_KEY = 'marble_finance_multi_data';
   private readonly CHANGELOG_KEY = 'marble_changelog';
+  private importService = inject(PortfolioImportService);
 
   saveMainState(state: unknown): void {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -21,69 +27,7 @@ export class FinancePersistenceService {
   }
 
   isValidImportedPortfolio(data: unknown): data is ImportedPortfolio {
-    if (!data || typeof data !== 'object') return false;
-    const d = data as Partial<ImportedPortfolio>;
-    if (!Array.isArray(d.months)) return false;
-
-    for (const m of d.months) {
-      if (!m || typeof m !== 'object') return false;
-      if (typeof m.id !== 'string') return false;
-      if (typeof m.date !== 'string') return false;
-      if (typeof m.grossAnnual !== 'string') return false;
-      if (typeof m.netAnnual !== 'string') return false;
-      if (typeof m.netMonthly !== 'string') return false;
-
-      // Validate flow items
-      if (!Array.isArray(m.flow)) return false;
-      for (const f of m.flow) {
-        if (!f || typeof f !== 'object') return false;
-        if (typeof f.id !== 'string') return false;
-        if (typeof f.label !== 'string') return false;
-        if (typeof f.val !== 'number' || isNaN(f.val)) return false;
-        if (typeof f.color !== 'string') return false;
-        if (typeof f.type !== 'string') return false;
-        if (f.parentCategory !== 'expense' && f.parentCategory !== 'savings') return false;
-      }
-
-      // Validate asset categories
-      if (!Array.isArray(m.assetCategories)) return false;
-      for (const cat of m.assetCategories) {
-        if (!cat || typeof cat !== 'object') return false;
-        if (typeof cat.id !== 'string') return false;
-        if (typeof cat.label !== 'string') return false;
-        if (typeof cat.color !== 'string') return false;
-        if (!Array.isArray(cat.assets)) return false;
-        for (const a of cat.assets) {
-          if (!a || typeof a !== 'object') return false;
-          if (typeof a.id !== 'string') return false;
-          if (typeof a.label !== 'string') return false;
-          if (typeof a.val !== 'number' || isNaN(a.val)) return false;
-          if (a.note !== undefined && a.note !== null && typeof a.note !== 'string') return false;
-        }
-      }
-
-      // Validate action items
-      if (!Array.isArray(m.actionItems)) return false;
-      for (const item of m.actionItems) {
-        if (!item || typeof item !== 'object') return false;
-        if (typeof item.id !== 'string') return false;
-        if (typeof item.label !== 'string') return false;
-        if (typeof item.completed !== 'boolean') return false;
-      }
-    }
-
-    if (d.marbleMultiplier !== undefined && (typeof d.marbleMultiplier !== 'number' || isNaN(d.marbleMultiplier))) {
-      return false;
-    }
-
-    if (d.customColors !== undefined) {
-      if (!Array.isArray(d.customColors)) return false;
-      for (const c of d.customColors) {
-        if (typeof c !== 'string') return false;
-      }
-    }
-
-    return true;
+    return this.importService.collectJsonSchemaErrors(data).length === 0;
   }
 
   loadMainState(): unknown | null {
@@ -152,6 +96,15 @@ export class FinancePersistenceService {
     a.download = `marble-finances-export-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async importPortfolioWithReport(
+    file: File,
+    options?: Partial<CsvImportOptions>,
+  ): Promise<{ result: ImportValidationResult; rawText: string }> {
+    const rawText = await file.text();
+    const result = this.importService.validateAuto(rawText, file.name, options);
+    return { result, rawText };
   }
 
   async importData(file: File): Promise<unknown> {

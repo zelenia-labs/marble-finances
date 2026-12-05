@@ -7,6 +7,8 @@
   <g data-type="viginti" class="interactive-element cursor-pointer group transition-transform active:scale-95"
     role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
     (click)="onBlockClick(400 * (+el.id.split('-')[1] + 1) - 1)"
+    (keydown.enter)="onBlockClick(400 * (+el.id.split('-')[1] + 1) - 1)"
+    (keydown.space)="$event.preventDefault(); onBlockClick(400 * (+el.id.split('-')[1] + 1) - 1)"
     (mouseenter)="showTooltip($event, formatUSD(400 * (+el.id.split('-')[1] + 1)))" (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="8"
       [attr.fill]="colorPropsFull().val" />
@@ -25,6 +27,8 @@
   <g data-type="deca" class="interactive-element cursor-pointer group transition-transform active:scale-95"
     role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
     (click)="onBlockClick(100 * (+el.id.split('-')[1] + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
+    (keydown.enter)="onBlockClick(100 * (+el.id.split('-')[1] + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
+    (keydown.space)="$event.preventDefault(); onBlockClick(100 * (+el.id.split('-')[1] + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
     (mouseenter)="showTooltip($event, formatUSD(100 * (+el.id.split('-')[1] + 1) + vigintiMarbleBlocksCount() * 400))"
     (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="6"
@@ -44,6 +48,8 @@
   <g data-type="penta" class="interactive-element cursor-pointer group transition-transform active:scale-95"
     role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
     (click)="onBlockClick(currentAccounted() + (+el.id.split('-')[1] + 1) * pageSize() - 1)"
+    (keydown.enter)="onBlockClick(currentAccounted() + (+el.id.split('-')[1] + 1) * pageSize() - 1)"
+    (keydown.space)="$event.preventDefault(); onBlockClick(currentAccounted() + (+el.id.split('-')[1] + 1) * pageSize() - 1)"
     (mouseenter)="showTooltip($event, formatUSD(currentAccounted() + (+el.id.split('-')[1] + 1) * pageSize()))"
     (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="4"

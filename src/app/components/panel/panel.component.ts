@@ -22,6 +22,7 @@ import {
       (click)="$event.stopPropagation()"
       (keydown)="$event.stopPropagation()"
       [attr.aria-hidden]="!isOpen()"
+      [attr.inert]="!isOpen() ? '' : null"
       [attr.aria-label]="ariaLabel()"
       tabindex="-1"
     >

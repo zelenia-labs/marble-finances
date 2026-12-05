@@ -1,40 +1,30 @@
 # 🚀 Backlog & Ideas
 
 ## 🐛 Bugs
-- [ ] Fix the tooltip values on cashflow items.
 
-- [ ] Fix bug where hovering/clicking on a marble block to decrease/increase dollar value sometimes causes the rendered UI to stop working.
-
-- [ ] Clicking on certain asset titles doesn't work (suspected visual overlapping issue).
+_No open bugs._
 
 ## 💡 Features & Tech Debt
-- [ ] Add undo functionality to revert changes. Include a changelog in the session that persists only during the session. Use session storage for saving it. Create a button ground navigation in the form of [Changelog + Undo]. When click in a specific changelog item, revert to that state only after a confirmation dialog that double checks if the user would like to revert to that state.
 
-- [ ] Breakdown the app Angular component into smaller components.
-  - [ ] Extract `AppHeader` component (navigation, logo, and global action buttons).
-  - [ ] Extract `Timeline` component (left sidebar for month selection).
-  - [ ] Extract `MarbleBoard` component (the central canvas for month visualization).
-  - [ ] Extract `ComputationPanel` component (the right panel with portfolio stats).
-
-- [ ] Improve the look and feel to avoid zooming too much on the months information.
-  - Currently, the UX is centered on the months information, but it requires zooming in to see the details. 
-  - Critical metrics in the "Marble Finances Summary" and "Computations" cards are visually dwarfed by the main charts.
-  - The months details should be displayed in a way that the user can see the details without zooming in too much.
-
-- [ ] Add the ability to edit a month after it has been created. Use a setting icon to open the edit dialog. Provide the option to remove a month with a confirmation dialog to prevent accidental deletion.
-
-- [ ] In the loading screen, provide the user an option to see an explanation on how to convert their data from their current CSV, XSL, text, database or any other format to the marbles CSV format that is used by the app. Add a Marbles CSV validation engine with explainability to help the user to fix any issues with the data import.
-
+_No pending items._
 
 ## 🏃🏽 In Progress
 
-- [ ] 🔥 **High Priority**: Add E2E tests using Playwright to protect the UI and user interactions and prevent regressions.
-- [ ] Add Vitest tests to protect computed properties, calculations, and validations.
-
-- [ ] Create a JSON file that has the same structure as the marbles.json database but with dummy data to be used for demos.
-
+_No pending items._
 
 ## ✅ Finished
+
+- [x] Breakdown the app Angular component into smaller components (`AppHeaderComponent`, `TimelinePanelComponent`, `MonthBoardComponent`, `SummaryAddonComponent`, and `MonthlyCashFlowComponent`).
+- [x] Improve the look and feel to avoid zooming too much on the months information (larger summary/cashflow/ratio typography, wider board spacing, bottom Active Month Summary dock with `Zoom In` focus action in `app.html` / `app.ts`, and updated `SummaryAddonComponent`, `MonthlyCashFlowComponent`, `MonthBoardComponent`).
+- [x] Support editing month title inline (`MonthBoardComponent` editable heading) and deleting a month via a top-right corner button with confirmation dialog (`MonthBoardComponent`, `FinanceStore.promptDeleteMonth()` / `confirmDeleteMonth()`, and `Delete Month?` confirmation modal in `app.html`).
+- [x] Provide a loading screen data conversion guide and explainable Marbles CSV / JSON validation engine (`PortfolioImportService`, `ImportGuideModalComponent`, and `FinancePersistenceService`).
+- [x] Add Playwright E2E tests (`e2e/portfolio-workflows.spec.ts` and `playwright.config.ts`).
+- [x] Add Vitest tests covering computed properties, calculations, mutations, import validation, and extracted/chart components (`finance.store.spec.ts`, `finance-calculator.service.spec.ts`, `finance-mutation.service.spec.ts`, `portfolio-import.service.spec.ts`, `import-guide-modal.component.spec.ts`, `month-board.component.spec.ts`, `portfolio-charts-modal.component.spec.ts`, and `app-header.component.spec.ts`).
+- [x] Add undo functionality and sessionStorage-backed changelog with revert confirmation (`FinanceStore.undo()`, `HistoryPanelComponent`, `FinancePersistenceService`, and Revert Portfolio modal in `app.html`).
+- [x] Create dummy demo data (`src/app/data/demo.data.ts` and `scripts/generate_demo.js`).
+- [x] Fix the tooltip values on cashflow items.
+- [x] Fix bug where hovering/clicking on a marble block to decrease/increase dollar value sometimes causes the rendered UI to stop working.
+- [x] Clicking on certain asset titles doesn't work (suspected visual overlapping issue).
 - [x] Optimize DOM Rendering for Visualizations. If each individual square in the "marble" visualizations is a separate DOM node, scaling up to larger net worths will create layout thrashing and performance bottlenecks. Migrating these charts to HTML5 Canvas or SVG will ensure smooth rendering and fast paint times when navigating between monthly views.
 
 - [x] Enhance Data Visualization Interactivity. The marbles lack immediate context. Add hover or tap event listeners to trigger tooltips displaying the exact dollar amount represented by each block.

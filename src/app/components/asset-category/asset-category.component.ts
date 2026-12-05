@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input } from '@angular/core';
 
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
-import { App } from '../../app';
 import { AssetCategory, FinanceStore, formatHumanUSD } from '../../store/finance.store';
+import { CANVAS_SCALE } from '../../utils/canvas-scale.token';
 import { MarbleStackComponent } from '../marble-stack/marble-stack.component';
 
 @Component({
@@ -17,7 +17,17 @@ export class AssetCategoryComponent {
   index = input.required<number>();
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
-  public mainApp = inject(App, { optional: true });
+  private readonly canvasScale = inject(CANVAS_SCALE, { optional: true });
+  private destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const timer of this.marbleTimeoutMap.values()) {
+        clearTimeout(timer);
+      }
+      this.marbleTimeoutMap.clear();
+    });
+  }
 
   grandTotal = computed(() => {
     return this.asset().assets.reduce((sum, sub) => sum + sub.val, 0);
@@ -29,7 +39,7 @@ export class AssetCategoryComponent {
 
   // Sync the preview with the exact current canvas scale
   currentScaleTransform = computed(() => {
-    const s = this.mainApp?.scale() ?? 1;
+    const s = this.canvasScale?.() ?? 1;
     return `scale(${s})`;
   });
 
@@ -88,15 +98,19 @@ export class AssetCategoryComponent {
   private marbleTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
 
   updateMarbleAmount(subIndex: number, valText: string | number) {
+    const month = this.store.months()[this.monthIndex()];
+    const cat = month?.assetCategories[this.index()];
+    const sub = cat?.assets[subIndex];
+    if (!cat || !sub) return;
+
     const action = {
       type: 'assetAmount' as const,
       monthIdx: this.monthIndex(),
       idx: this.index(),
       subIdx: subIndex,
       value: valText,
-      parentId: this.store.months()[this.monthIndex()].assetCategories[this.index()].id,
-      targetId:
-        this.store.months()[this.monthIndex()].assetCategories[this.index()].assets[subIndex].id,
+      parentId: cat.id,
+      targetId: sub.id,
     };
 
     // OPTIMISTIC UI: Apply locally immediately so the blocks change instantly

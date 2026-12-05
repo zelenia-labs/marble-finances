@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TooltipService } from '../../services/tooltip.service';
+import { FinanceStore } from '../../store/finance.store';
+import { AppHeaderComponent } from './app-header.component';
+
+describe('AppHeaderComponent', () => {
+  let fixture: ComponentFixture<AppHeaderComponent>;
+  let component: AppHeaderComponent;
+  let mockStore: {
+    months: ReturnType<typeof signal<unknown[]>>;
+    isTimelineOpen: ReturnType<typeof signal<boolean>>;
+    changelog: ReturnType<typeof signal<unknown[]>>;
+    undo: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(async () => {
+    mockStore = {
+      months: signal([{ id: 'm1', date: 'January 2024' }]),
+      isTimelineOpen: signal(false),
+      changelog: signal([{ id: 'c1' }, { id: 'c2' }]),
+      undo: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [AppHeaderComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: FinanceStore, useValue: mockStore },
+        { provide: TooltipService, useValue: { show: vi.fn(), hide: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AppHeaderComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should hide navigation and actions when portfolio has no months', () => {
+    mockStore.months.set([]);
+    fixture.detectChanges();
+
+    const leftNav = fixture.debugElement.query(By.css('nav[aria-label="Timeline navigation"]'));
+    expect(leftNav.nativeElement.classList.contains('hidden')).toBe(true);
+
+    const addBtn = fixture.debugElement.query(By.css('nav[aria-label="Application actions"] button'));
+    expect(addBtn).toBeNull();
+  });
+
+  it('should emit action outputs and call undo when clicked', () => {
+    const timelineSpy = vi.fn();
+    const jumpSpy = vi.fn();
+    const addSpy = vi.fn();
+    const compareSpy = vi.fn();
+    const chartsSpy = vi.fn();
+    component.toggleTimeline.subscribe(timelineSpy);
+    component.jumpToLatest.subscribe(jumpSpy);
+    component.openAdd.subscribe(addSpy);
+    component.openCompare.subscribe(compareSpy);
+    component.openCharts.subscribe(chartsSpy);
+
+    const buttons = fixture.debugElement.queryAll(By.css('button'));
+    const findBtn = (label: string) =>
+      buttons.find(
+        (b) =>
+          b.nativeElement.textContent.trim().includes(label) ||
+          b.nativeElement.getAttribute('aria-label') === label,
+      )!;
+
+    findBtn('Timeline').nativeElement.click();
+    expect(timelineSpy).toHaveBeenCalledTimes(1);
+
+    findBtn('Jump to latest month').nativeElement.click();
+    expect(jumpSpy).toHaveBeenCalledTimes(1);
+
+    findBtn('Add Asset').nativeElement.click();
+    expect(addSpy).toHaveBeenCalledTimes(1);
+
+    findBtn('Compare').nativeElement.click();
+    expect(compareSpy).toHaveBeenCalledTimes(1);
+
+    findBtn('Analysis').nativeElement.click();
+    expect(chartsSpy).toHaveBeenCalledTimes(1);
+
+    findBtn('Undo last change').nativeElement.click();
+    expect(mockStore.undo).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render overflow menu items when isOverflowOpen is true and emit events', () => {
+    fixture.componentRef.setInput('isOverflowOpen', true);
+    fixture.detectChanges();
+
+    const historySpy = vi.fn();
+    const exportSpy = vi.fn();
+    const settingsSpy = vi.fn();
+    const unloadSpy = vi.fn();
+    component.toggleHistory.subscribe(historySpy);
+    component.exportData.subscribe(exportSpy);
+    component.openSettings.subscribe(settingsSpy);
+    component.unloadData.subscribe(unloadSpy);
+
+    const menuItems = fixture.debugElement.queryAll(By.css('[role="menuitem"]'));
+    expect(menuItems.length).toBe(4);
+
+    menuItems[0].nativeElement.click();
+    menuItems[1].nativeElement.click();
+    menuItems[2].nativeElement.click();
+    menuItems[3].nativeElement.click();
+
+    expect(historySpy).toHaveBeenCalledTimes(1);
+    expect(exportSpy).toHaveBeenCalledTimes(1);
+    expect(settingsSpy).toHaveBeenCalledTimes(1);
+    expect(unloadSpy).toHaveBeenCalledTimes(1);
+  });
+});

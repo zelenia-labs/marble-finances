@@ -98,7 +98,7 @@ import { PanelComponent } from './panel.component';
       </ul>
       
       <div footer class="pt-6 border-t border-gray-100 italic text-[11px] text-slate/30 font-medium leading-tight text-left">
-        Version history is temporary and will be cleared if you refresh the page or close this tab.
+        Version history is temporary for this session and will be cleared when you close this tab.
       </div>
     </app-panel>
   `,

@@ -1,6 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild, viewChildren } from '@angular/core';
-import { Chart, ChartConfiguration, ChartDataset, ChartOptions, TooltipItem, ScriptableContext, ActiveElement, Tooltip, TooltipModel } from 'chart.js';
-import { BaseChartDirective } from 'ng2-charts';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import {
+  ActiveElement,
+  CategoryScale,
+  Chart,
+  ChartConfiguration,
+  ChartDataset,
+  ChartOptions,
+  Filler,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  Plugin,
+  PointElement,
+  ScriptableContext,
+  Tooltip,
+  TooltipItem,
+  TooltipModel,
+} from 'chart.js';
+import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { FinanceStore } from '../../store/finance.store';
 import { hexToRgba } from '../../utils/color.util';
 
@@ -47,7 +75,10 @@ Tooltip.positioners.anchorTop = function (items: readonly ActiveElement[]) {
   // Access internal context safely through our transition interface
   const element = top.element as unknown as InternalChartElement;
   const { x, y } = element;
-  const chart = element.$context.chart;
+  const chart = element.$context?.chart;
+  if (!chart?.chartArea) {
+    return { x: x + 14, y };
+  }
 
   const isRightHalf = x > (chart.chartArea.left + chart.chartArea.width / 2);
   return {
@@ -56,12 +87,54 @@ Tooltip.positioners.anchorTop = function (items: readonly ActiveElement[]) {
   };
 };
 
+interface TimelineLabel {
+  month: string;
+  year: number | string;
+  isNewYear: boolean;
+  index: number;
+}
+
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function parseMonthDate(dateStr: string): Date | null {
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed;
+  }
+  const parts = dateStr.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    const year = parseInt(parts[parts.length - 1], 10);
+    const mIdx = MONTH_ABBR.findIndex((abbr) => parts[0].toLowerCase().startsWith(abbr.toLowerCase()));
+    if (!Number.isNaN(year) && mIdx !== -1) {
+      return new Date(year, mIdx, 1);
+    }
+  }
+  return null;
+}
+
 @Component({
   selector: 'app-portfolio-charts-modal',
   imports: [BaseChartDirective],
+  providers: [
+    provideCharts({
+      registerables: [
+        LineController,
+        LineElement,
+        PointElement,
+        LinearScale,
+        CategoryScale,
+        Filler,
+        Tooltip,
+        Legend,
+      ],
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './portfolio-charts-modal.component.html',
   styleUrl: './portfolio-charts-modal.component.css',
+  host: {
+    '(window:keydown.escape)': 'onEscape()',
+  },
 })
 export class PortfolioChartsModalComponent {
   store = inject(FinanceStore);
@@ -70,9 +143,63 @@ export class PortfolioChartsModalComponent {
   activeIndex = signal(0);
   isReady = signal(false);
   chartAreaSignal = signal<{ left: number, width: number } | null>(null);
+  compositionChartArea = signal<{ left: number; width: number } | null>(null);
+  projectionChartArea = signal<{ left: number; width: number } | null>(null);
   activeTooltip = signal<CustomTooltipData | null>(null);
   focusedLabel = signal<string>('');
   isOpen = this.store.isChartsModalOpen;
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.isOpen()) {
+        this.activeIndex.set(0);
+        this.activeTooltip.set(null);
+        this.focusedLabel.set('');
+        const timer = setTimeout(() => {
+          this.isReady.set(true);
+        }, 50);
+        onCleanup(() => clearTimeout(timer));
+      } else {
+        this.isReady.set(false);
+        this.activeTooltip.set(null);
+        this.focusedLabel.set('');
+        this.chartAreaSignal.set(null);
+        this.compositionChartArea.set(null);
+        this.projectionChartArea.set(null);
+      }
+    });
+  }
+
+  stackedPlugins: Plugin<'line'>[] = [this.createAreaSyncPlugin('composition')];
+  linePlugins: Plugin<'line'>[] = [this.createAreaSyncPlugin('projection')];
+
+  private createAreaSyncPlugin(target: 'composition' | 'projection'): Plugin<'line'> {
+    return {
+      id: `syncChartArea_${target}`,
+      afterDraw: (chart: Chart<'line'>) => {
+        const area = chart.chartArea;
+        if (!area) return;
+        const targetSig = target === 'composition' ? this.compositionChartArea : this.projectionChartArea;
+        const prev = targetSig();
+        if (
+          !prev ||
+          Math.abs(prev.left - area.left) > 0.5 ||
+          Math.abs(prev.width - area.width) > 0.5
+        ) {
+          const next = { left: area.left, width: area.width };
+          requestAnimationFrame(() => {
+            targetSig.set(next);
+            if (
+              (target === 'composition' && this.activeIndex() === 0) ||
+              (target === 'projection' && this.activeIndex() === 1)
+            ) {
+              this.chartAreaSignal.set(next);
+            }
+          });
+        }
+      },
+    };
+  }
 
   lowerBound = signal(2); // 2%
   upperBound = signal(3); // 3%
@@ -177,34 +304,60 @@ export class PortfolioChartsModalComponent {
     },
   };
 
-  timelineLabels = computed(() => {
+  historicalTimelineLabels = computed<TimelineLabel[]>(() => {
     const months = this.store.months();
-    const futureCount = this.futureMonths();
-    const lastMonth = months[months.length - 1];
-    
-    // Create extended timeline labels
-    const labels = months.map((m, i) => {
-      const date = new Date(m.date);
+    if (months.length === 0) return [];
+
+    let prevYear: number | string | null = null;
+    return months.map((m, i) => {
+      const date = parseMonthDate(m.date);
+      if (date) {
+        const year = date.getFullYear();
+        const isNewYear = date.getMonth() === 0 || i === 0 || year !== prevYear;
+        prevYear = year;
+        return {
+          month: MONTH_ABBR[date.getMonth()],
+          year,
+          isNewYear,
+          index: i,
+        };
+      }
+      const parts = m.date.trim().split(/\s+/);
+      const year = parts.length > 1 ? parts[parts.length - 1] : '';
+      const isNewYear = i === 0 || year !== prevYear;
+      prevYear = year;
       return {
-        month: date.toLocaleString('default', { month: 'short' }),
-        year: date.getFullYear(),
-        isNewYear: date.getMonth() === 0 || i === 0,
-        index: i
+        month: parts[0]?.slice(0, 3) || m.date,
+        year,
+        isNewYear,
+        index: i,
       };
     });
+  });
 
-    // Add future months
-    const lastDate = new Date(lastMonth.date);
+  timelineLabels = computed<TimelineLabel[]>(() => {
+    const months = this.store.months();
+    if (months.length === 0) return [];
+
+    const baseLabels = this.historicalTimelineLabels();
+    const futureCount = this.futureMonths();
+    const lastMonth = months[months.length - 1];
+    const lastDate = parseMonthDate(lastMonth.date);
+    if (!lastDate) {
+      return baseLabels;
+    }
+
+    const labels = [...baseLabels];
     for (let i = 1; i <= futureCount; i++) {
-        const date = new Date(lastDate.getFullYear(), lastDate.getMonth() + i);
-        const month = date.getMonth();
-        const year = date.getFullYear();
-        labels.push({
-            month: date.toLocaleString('default', { month: 'short' }),
-            year: year,
-            isNewYear: month === 0,
-            index: months.length + i - 1
-        });
+      const date = new Date(lastDate.getFullYear(), lastDate.getMonth() + i);
+      const monthIdx = date.getMonth();
+      const year = date.getFullYear();
+      labels.push({
+        month: MONTH_ABBR[monthIdx],
+        year,
+        isNewYear: monthIdx === 0,
+        index: months.length + i - 1,
+      });
     }
 
     return labels;
@@ -225,6 +378,10 @@ export class PortfolioChartsModalComponent {
 
   projectionDataConfig = computed<ChartConfiguration<'line'>['data']>(() => {
     const months = this.store.months();
+    if (months.length === 0) {
+      return { labels: [], datasets: [] };
+    }
+
     const lowerRate = this.lowerBound() / 100;
     const upperRate = this.upperBound() / 100;
     const futureCount = this.futureMonths();
@@ -260,7 +417,7 @@ export class PortfolioChartsModalComponent {
           data: upper,
           borderColor: '#10B981',
           backgroundColor: hexToRgba('#10B981', 0.1),
-          fill: 2, // Fill to Lower Bound
+          fill: 1, // Fill to Lower Bound
           pointStyle: false,
         } as ChartDataset<'line'>,
         {
@@ -286,12 +443,20 @@ export class PortfolioChartsModalComponent {
 
   onScroll(event: Event) {
     const el = event.target as HTMLDivElement;
-    const index = Math.round(el.scrollLeft / window.innerWidth);
-    this.activeIndex.set(index);
+    const width = window.innerWidth || el.clientWidth || 1;
+    const index = Math.round(el.scrollLeft / width);
+    if (this.activeIndex() !== index) {
+      this.activeIndex.set(index);
+      this.activeTooltip.set(null);
+      this.focusedLabel.set('');
+    }
   }
 
   scrollTo(index: number) {
     const el = this.carouselContainer().nativeElement;
+    this.activeIndex.set(index);
+    this.activeTooltip.set(null);
+    this.focusedLabel.set('');
     el.scrollTo({ left: index * window.innerWidth, behavior: 'smooth' });
   }
 
@@ -307,16 +472,28 @@ export class PortfolioChartsModalComponent {
     this.store.toggleCharts(false);
   }
 
+  onEscape() {
+    if (this.isOpen()) {
+      this.close();
+    }
+  }
+
   handleMouseMove(event: MouseEvent) {
     const currentChart = this.charts()[this.activeIndex()];
     if (!currentChart?.chart) return;
 
     const chart = currentChart.chart;
     if (chart.chartArea) {
-      this.chartAreaSignal.set({
+      const area = {
         left: chart.chartArea.left,
-        width: chart.chartArea.width
-      });
+        width: chart.chartArea.width,
+      };
+      this.chartAreaSignal.set(area);
+      if (this.activeIndex() === 0) {
+        this.compositionChartArea.set(area);
+      } else {
+        this.projectionChartArea.set(area);
+      }
     }
 
     const canvasRect = chart.canvas.getBoundingClientRect();
@@ -325,14 +502,14 @@ export class PortfolioChartsModalComponent {
 
     // Direct mapping: X pixel -> Month Index
     const xAxis = chart.scales['x'];
-    if (!xAxis) return;
+    if (!xAxis || !chart.data.labels) return;
 
     const pixelValue = xAxis.getValueForPixel(relativeX);
     if (pixelValue === undefined) return;
 
     const index = Math.round(pixelValue);
 
-    if (index >= 0 && index < chart.data.labels!.length) {
+    if (index >= 0 && index < chart.data.labels.length) {
       // Find all elements at this index across all datasets
       const elements: ActiveElement[] = [];
       for (let i = 0; i < chart.data.datasets.length; i++) {
@@ -357,9 +534,15 @@ export class PortfolioChartsModalComponent {
           const currY = (curr.element as unknown as InternalChartElement).y;
           return Math.abs(currY - relativeY) < Math.abs(prevY - relativeY) ? curr : prev;
         });
-        this.focusedLabel.set((nearest.element as unknown as InternalChartElement).$context.dataset.label || '');
+        this.focusedLabel.set((nearest.element as unknown as InternalChartElement).$context?.dataset?.label || '');
 
-        // Position is now handled by the custom 'anchorTop' positioner
+        const chartArea = chart.chartArea;
+        const tooltipY = chartArea
+          ? Math.max(chartArea.top, Math.min(chartArea.bottom - 5, relativeY))
+          : relativeY;
+        chart.tooltip?.setActiveElements(elements, { x: relativeX, y: tooltipY });
+
+        // Position is handled by the custom 'anchorTop' positioner
         chart.update('none'); // Update view without animation
       }
     }
@@ -367,9 +550,12 @@ export class PortfolioChartsModalComponent {
 
   handleMouseLeave() {
     const currentChart = this.charts()[this.activeIndex()];
+    this.activeTooltip.set(null);
+    this.focusedLabel.set('');
     if (!currentChart?.chart) return;
 
     currentChart.chart.setActiveElements([]);
+    currentChart.chart.tooltip?.setActiveElements([], { x: 0, y: 0 });
     currentChart.chart.update('none');
   }
 
