@@ -11,28 +11,6 @@
   --color-label-yellow-muted: #FFFAE6; 
   --color-flow-orange: #FF7E7E;    /* Expenses Red/Pink */
   --color-flow-blue: #4AB1FF;      /* Salary/Income Blue */
-  
-  /* Primary Asset Colors (Legacy Fallbacks) */
-  --color-asset-green-val: #52CB6C;    
-  --color-asset-purple-val: #67A2F9;   
-  --color-asset-blue-val: #C380F5;     
-  --color-asset-cyan-val: #707AFF;     
-  --color-asset-orange-val: #F89160;   
-  --color-asset-sand-val: #E5D0A1;     
-  --color-asset-rose-val: #FFB3BA;     
-  --color-asset-teal-val: #98DDBB;     
-  --color-asset-stone-val: #B0C4DE;    
-
-  /* 🧱 Marble Variants (Legacy Fallbacks) */
-  --color-marble-asset-green-val: #52CB6C;    
-  --color-marble-asset-purple-val: #67A2F9;   
-  --color-marble-asset-blue-val: #C380F5;     
-  --color-marble-asset-cyan-val: #707AFF;     
-  --color-marble-asset-orange-val: #F89160;   
-  --color-marble-asset-sand-val: #E5D0A1;     
-  --color-marble-asset-rose-val: #FFB3BA;     
-  --color-marble-asset-teal-val: #98DDBB;     
-  --color-marble-asset-stone-val: #B0C4DE;    
 
   /* Primary Asset Colors (Label Bubbles) */
   --color-asset-green: #52CB6C;    
@@ -74,29 +52,7 @@
   --color-surface-timeline: #F6F5EF; /* Warm off-white — timeline sidebar background */
 }
 
-:root {
-  --color-asset-green: #52CB6C;    
-  --color-asset-purple: #67A2F9;   
-  --color-asset-blue: #C380F5;     
-  --color-asset-cyan: #707AFF;     
-  --color-asset-orange: #F89160;   
-  --color-asset-sand: #E5D0A1;     
-  --color-asset-rose: #FFB3BA;     
-  --color-asset-teal: #98DDBB;     
-  --color-asset-stone: #B0C4DE;    
-
-  --color-marble-asset-green: #52CB6C;    
-  --color-marble-asset-purple: #67A2F9;   
-  --color-marble-asset-blue: #C380F5;     
-  --color-marble-asset-cyan: #707AFF;     
-  --color-marble-asset-orange: #F89160;   
-  --color-marble-asset-sand: #E5D0A1;     
-  --color-marble-asset-rose: #FFB3BA;     
-  --color-marble-asset-teal: #98DDBB;     
-  --color-marble-asset-stone: #B0C4DE;    
-}
-
-::-webkit-scrollbar {
+.hide-scroll::-webkit-scrollbar {
     display: none;
 }
 
@@ -246,7 +202,7 @@ input[type=number] {
   left: 0 !important;
   right: 0 !important;
   height: 4px !important;
-  background-color: var(--color-assetBlue) !important;
+  background-color: var(--color-asset-blue) !important;
   border-radius: 4px !important;
   transform: translateY(-50%) !important;
   opacity: 0.8 !important;
@@ -332,7 +288,9 @@ input[type=number] {
 }
 
 [data-tooltip]:hover::after,
-[data-tooltip]:hover::before {
+[data-tooltip]:hover::before,
+[data-tooltip]:focus-visible::after,
+[data-tooltip]:focus-visible::before {
     opacity: 1;
     translate: -50% 0;
 }
@@ -349,7 +307,9 @@ input[type=number] {
     translate: 0 -4px;
 }
 .tooltip-left[data-tooltip]:hover::after,
-.tooltip-left[data-tooltip]:hover::before {
+.tooltip-left[data-tooltip]:hover::before,
+.tooltip-left[data-tooltip]:focus-visible::after,
+.tooltip-left[data-tooltip]:focus-visible::before {
     translate: 0 0;
 }
 
@@ -423,13 +383,9 @@ input[type=number] {
   width: 16px;
   height: 16px;
 }
-.interactive-element {
-  outline: none !important;
-}
-
 .interactive-element:focus-visible {
-  outline: none !important;
-  box-shadow: 0 0 0 2px rgba(51, 51, 51, 0.05); /* Very subtle structural focus */
+  outline: 2px solid var(--color-slate);
+  outline-offset: 2px;
 }
 
 .btn-dismiss:hover {
@@ -439,4 +395,37 @@ input[type=number] {
 .btn-dismiss:focus-visible {
   outline: 2px solid var(--color-slate);
   outline-offset: 2px;
+}
+
+/* ── Popover Transitions ── */
+[popover] {
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity 0.1s ease-out,
+    transform 0.1s ease-out,
+    display 0.1s ease-out allow-discrete;
+}
+
+[popover]:popover-open {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* ── Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

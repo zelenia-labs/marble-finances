@@ -7,7 +7,7 @@ export class TooltipService {
     private currentAnchor = signal<HTMLElement | null>(null);
 
     getTooltipLabel() {
-        return this.label;
+        return this.label.asReadonly();
     }
 
     setPopoverRef(ref: ElementRef<HTMLElement> | null) {
@@ -69,29 +69,6 @@ export class TooltipService {
                 popover.style.top = `${top}px`;
                 popover.style.margin = '0';
                 popover.style.position = 'fixed';
-
-                // Precision arrow positioning for "typical" tooltip look
-                const arrow = popover.querySelector('.tooltip-arrow') as HTMLElement;
-                if (arrow) {
-                    const isAbove = top < rect.top;
-                    
-                    // Vertical: 
-                    // Above: arrow at bottom (offset slightly to merge with popover border)
-                    // Below: arrow at top
-                    arrow.style.top = isAbove ? 'calc(100% - 9px)' : '-9px';
-                    
-                    // Horizontal: Center on the anchor, constrained within popover bounds
-                    const arrowCenter = rect.left + (rect.width / 2) - left;
-                    const arrowClipped = Math.max(12, Math.min(arrowCenter, popoverRect.width - 12));
-                    arrow.style.left = `${arrowClipped}px`;
-                    arrow.style.marginLeft = '-9px'; // Half of 18px
-
-                    // Sync borders for a seamless triangle look
-                    arrow.style.borderRight = isAbove ? '1px solid rgba(255,255,255,0.1)' : 'none';
-                    arrow.style.borderBottom = isAbove ? '1px solid rgba(255,255,255,0.1)' : 'none';
-                    arrow.style.borderTop = isAbove ? 'none' : '1px solid rgba(255,255,255,0.1)';
-                    arrow.style.borderLeft = isAbove ? 'none' : '1px solid rgba(255,255,255,0.1)';
-                }
             }
         }
     }

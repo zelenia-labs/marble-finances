@@ -94,4 +94,21 @@ describe('ModalComponent', () => {
     expect(secondaryAction).toHaveBeenCalledTimes(1);
     expect(primaryAction).toHaveBeenCalledTimes(1);
   });
+
+  it('should emit dismiss on backdrop click when open, ignore inner clicks, and link aria-labelledby', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    const dialog = fixture.debugElement.query(By.css('[role="dialog"]')).nativeElement as HTMLElement;
+    const heading = fixture.debugElement.query(By.css('h2')).nativeElement as HTMLElement;
+    expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(heading.id).toMatch(/^modal-title-\d+$/);
+
+    const innerBody = fixture.debugElement.query(By.css('[data-testid="modal-body"]')).nativeElement as HTMLElement;
+    innerBody.click();
+    expect(host.onDismiss).not.toHaveBeenCalled();
+
+    dialog.click();
+    expect(host.onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

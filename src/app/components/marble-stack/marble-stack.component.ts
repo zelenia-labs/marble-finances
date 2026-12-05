@@ -29,6 +29,7 @@ export interface RenderElement {
   width: number;
   height: number;
   id: string;
+  blockIndex?: number;
 }
 
 @Component({
@@ -328,7 +329,8 @@ export class MarbleStackComponent {
         y: currentY, 
         width: vigintiSide, 
         height: vigintiSide, 
-        id: `viginti-${i}` 
+        id: `viginti-${i}`,
+        blockIndex: i,
       });
       currentY += vigintiSide + gap;
     });
@@ -344,7 +346,8 @@ export class MarbleStackComponent {
         y: 0,
         width: decaSide,
         height: decaSide,
-        id: `deca-${i}`
+        id: `deca-${i}`,
+        blockIndex: i,
       }]);
     });
 
@@ -355,20 +358,20 @@ export class MarbleStackComponent {
     let maxSmallRowH = 0;
 
     let lastWasMaxTier = false;
-    const addSmall = (type: 'penta' | 'grid', w: number, h: number, id: string) => {
+    const addSmall = (type: 'penta' | 'grid', w: number, h: number, id: string, blockIndex?: number) => {
       const isMaxTier = type === (this.maxTier() as string);
       if (curSmallX > 0 && (isMaxTier || lastWasMaxTier || curSmallX + w > decaSide + 1)) {
         curSmallX = 0;
         curSmallY += maxSmallRowH + gap;
         maxSmallRowH = 0;
       }
-      smallItems.push({ type, x: curSmallX, y: curSmallY, width: w, height: h, id });
+      smallItems.push({ type, x: curSmallX, y: curSmallY, width: w, height: h, id, blockIndex });
       maxSmallRowH = Math.max(maxSmallRowH, h);
       curSmallX += w + gap;
       lastWasMaxTier = isMaxTier;
     };
 
-    this.pentaMarbleBlocks().forEach((_, i) => addSmall('penta', blockSide, blockSide, `penta-${i}`));
+    this.pentaMarbleBlocks().forEach((_, i) => addSmall('penta', blockSide, blockSide, `penta-${i}`, i));
     if (showGrid) {
       addSmall('grid', blockSide, this.marbleRows() * 32 - 4, 'grid');
     }

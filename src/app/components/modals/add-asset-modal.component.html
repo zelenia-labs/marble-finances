@@ -4,20 +4,20 @@
    [buttons]="addButtons()"
    (dismiss)="store.closeAddModal()">
 
-   <div (keydown.enter)="confirmCreate()" tabindex="-1" class="outline-none">
+   <div class="outline-none">
       <label for="add-asset-name" class="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Name</label>
-      <input #nameInput id="add-asset-name" type="text" [(ngModel)]="assetName"
+      <input #nameInput id="add-asset-name" type="text" [ngModel]="assetName()" (ngModelChange)="assetName.set($event)"
          class="w-full border-b-2 border-slate/10 focus:border-slate outline-none text-2xl font-bold text-slate pb-2 mb-6 transition-colors interactive-element"
          autocomplete="off">
 
       <label for="add-asset-amount" class="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Amount</label>
-      <input id="add-asset-amount" type="number" [(ngModel)]="assetAmount"
+      <input id="add-asset-amount" type="number" [ngModel]="assetAmount()" (ngModelChange)="assetAmount.set($event)"
          (keydown)="preventInvalidChars($event)"
          class="w-full border-b-2 border-slate/10 focus:border-slate outline-none text-2xl font-bold text-slate pb-2 transition-colors interactive-element"
          autocomplete="off">
       <div class="mt-2 mb-8 min-h-[1.2em]">
-         @if (assetAmount !== null && assetAmount !== undefined) {
-            <span class="text-[14px] font-black text-gray-600/70">{{ formatUSD(assetAmount) }}</span>
+         @if (assetAmount() !== null && assetAmount() !== undefined) {
+            <span class="text-[14px] font-black text-gray-600/70">{{ formatUSD(assetAmount()!) }}</span>
          }
       </div>
 
@@ -59,10 +59,10 @@
             aria-label="Color Wheel Selector"
             aria-valuemin="0"
             aria-valuemax="360"
-            aria-valuenow="180"
+            [attr.aria-valuenow]="currentHue()"
             (mousedown)="handleInteract($event)" (mousemove)="handleInteract($event)"
             (touchstart)="handleInteract($event)" (touchmove)="handleInteract($event)"
-            (keydown)="null">
+            (keydown)="onWheelKeyDown($event)">
             <canvas #colorCanvas width="160" height="160" class="rounded-full"></canvas>
             <div #colorTarget
                class="absolute w-4 h-4 rounded-full border-2 border-white shadow-[0_1px_3px_rgba(0,0,0,0.3)] pointer-events-none transform -translate-x-1/2 -translate-y-1/2"
@@ -92,39 +92,39 @@
          @if (store.addModalType() === 'flow-expense') {
          <button type="button" (click)="selectFlowCategory('fixed')"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none interactive-element whitespace-nowrap"
-            [class]="flowCategory === 'fixed' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Fixed</button>
+            [class]="flowCategory() === 'fixed' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Fixed</button>
          <button type="button" (click)="selectFlowCategory('flexible')"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none interactive-element whitespace-nowrap"
-            [class]="flowCategory === 'flexible' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Flexible</button>
+            [class]="flowCategory() === 'flexible' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Flexible</button>
          @for (cat of customExpenseCategories(); track cat) {
          <button type="button" (click)="selectFlowCategory(cat)"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none capitalize interactive-element whitespace-nowrap"
-            [class]="flowCategory === cat ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">{{ cat }}</button>
+            [class]="flowCategory() === cat ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">{{ cat }}</button>
          }
          <button type="button" (click)="selectFlowCategory('other')"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none interactive-element whitespace-nowrap"
-            [class]="flowCategory === 'other' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Other</button>
+            [class]="flowCategory() === 'other' ? 'bg-flow-orange border-flow-orange text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Other</button>
          }
 
          @if (store.addModalType() === 'flow-savings') {
          <button type="button" (click)="selectFlowCategory('general')"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none interactive-element whitespace-nowrap"
-            [class]="flowCategory === 'general' ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">General</button>
+            [class]="flowCategory() === 'general' ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">General</button>
          @for (cat of customSavingsCategories(); track cat) {
          <button type="button" (click)="selectFlowCategory(cat)"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none capitalize interactive-element whitespace-nowrap"
-            [class]="flowCategory === cat ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">{{ cat }}</button>
+            [class]="flowCategory() === cat ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">{{ cat }}</button>
          }
          <button type="button" (click)="selectFlowCategory('other')"
             class="py-1.5 px-4 rounded-full text-[10px] font-black transition-all border outline-none interactive-element whitespace-nowrap"
-            [class]="flowCategory === 'other' ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Other</button>
+            [class]="flowCategory() === 'other' ? 'bg-asset-blue border-asset-blue text-white shadow-sm' : 'bg-transparent border-gray-100 text-slate hover:bg-gray-50'">Other</button>
          }
       </div>
 
-      @if (flowCategory === 'other') {
+      @if (flowCategory() === 'other') {
       <div class="mt-8 mb-4">
-         <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Subcategory Name</p>
-         <input #otherInput type="text" [(ngModel)]="customFlowCategory"
+         <label for="custom-subcategory-name" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Subcategory Name</label>
+         <input #otherInput id="custom-subcategory-name" type="text" [ngModel]="customFlowCategory()" (ngModelChange)="customFlowCategory.set($event)"
             class="w-full border-b-2 border-border-interactive focus:border-slate outline-none text-2xl font-bold text-slate pb-2 transition-colors interactive-element"
             autocomplete="off">
       </div>

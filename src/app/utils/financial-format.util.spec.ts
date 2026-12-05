@@ -4,6 +4,7 @@ import {
   formatHumanUSD,
   formatRatioPercentage,
   formatSignedPercentage,
+  parseCurrencyInputToMarbles,
 } from './financial-format.util';
 
 describe('financial-format.util', () => {
@@ -64,6 +65,22 @@ describe('financial-format.util', () => {
       expect(formatRatioPercentage(-0)).toBe('0%');
       expect(formatRatioPercentage(null)).toBe('0%');
       expect(formatRatioPercentage(Number.NaN)).toBe('0%');
+    });
+  });
+
+  describe('parseCurrencyInputToMarbles', () => {
+    it('parses plain numbers, formatted USD, K, and M suffixes into marble units', () => {
+      expect(parseCurrencyInputToMarbles('5000', 1000)).toBe(5);
+      expect(parseCurrencyInputToMarbles('$25,000', 1000)).toBe(25);
+      expect(parseCurrencyInputToMarbles('$25k', 1000)).toBe(25);
+      expect(parseCurrencyInputToMarbles('1.5M', 1000)).toBe(1500);
+    });
+
+    it('returns null for unparseable text or invalid multipliers', () => {
+      expect(parseCurrencyInputToMarbles('', 1000)).toBeNull();
+      expect(parseCurrencyInputToMarbles('abc', 1000)).toBeNull();
+      expect(parseCurrencyInputToMarbles('$10K', 0)).toBeNull();
+      expect(parseCurrencyInputToMarbles('$10K', -100)).toBeNull();
     });
   });
 });

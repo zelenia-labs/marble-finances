@@ -3,11 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   viewChild,
 } from '@angular/core';
 import { FinanceStore } from '../../store/finance.store';
+import { formatHumanUSD } from '../../utils/financial-format.util';
 import { ModalButton, ModalComponent } from '../modals/modal.component';
 
 @Component({
@@ -77,7 +79,7 @@ import { ModalButton, ModalComponent } from '../modals/modal.component';
                 </div>
                 <div class="flex flex-col">
                   <span class="text-[16px] font-bold text-slate">5x5 Block</span>
-                  <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-1"
+                  <span class="text-[11px] font-bold text-gray-600 uppercase tracking-wider mt-1"
                     >25 Marbles</span
                   >
                 </div>
@@ -102,7 +104,7 @@ import { ModalButton, ModalComponent } from '../modals/modal.component';
                 </div>
                 <div class="flex flex-col">
                   <span class="text-[16px] font-bold text-slate">10x10 Block</span>
-                  <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-1"
+                  <span class="text-[11px] font-bold text-gray-600 uppercase tracking-wider mt-1"
                     >100 Marbles</span
                   >
                 </div>
@@ -119,6 +121,8 @@ import { ModalButton, ModalComponent } from '../modals/modal.component';
 })
 export class SettingsModalComponent implements AfterViewInit {
   store = inject(FinanceStore);
+  private destroyRef = inject(DestroyRef);
+  private focusTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly marbleInput = viewChild.required<ElementRef<HTMLInputElement>>('marbleInput');
 
@@ -126,9 +130,15 @@ export class SettingsModalComponent implements AfterViewInit {
     { label: 'Update', type: 'slate', action: () => this.close() }
   ]);
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.focusTimer) clearTimeout(this.focusTimer);
+    });
+  }
+
   ngAfterViewInit() {
     // Small timeout to ensure the modal animation hasn't blocked the focus
-    setTimeout(() => {
+    this.focusTimer = setTimeout(() => {
       this.marbleInput().nativeElement.focus();
       this.marbleInput().nativeElement.select();
     }, 150);
@@ -143,13 +153,11 @@ export class SettingsModalComponent implements AfterViewInit {
   }
 
   onMarbleInput(event: Event) {
-    const marbleVal = parseInt((event.target as HTMLInputElement).value) || 1;
+    const marbleVal = parseInt((event.target as HTMLInputElement).value, 10) || 1;
     this.store.setMarbleMultiplier(Math.max(1, marbleVal));
   }
 
   formatUSD(val: number): string {
-    if (val >= 1000000) return `$${(val / 1000000).toLocaleString()}M`;
-    if (val >= 1000) return `$${(val / 1000).toLocaleString()}K`;
-    return `$${val.toLocaleString()}`;
+    return formatHumanUSD(val, 1);
   }
 }

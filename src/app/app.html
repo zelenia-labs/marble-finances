@@ -1,6 +1,5 @@
 <!-- src/app/app.component.html -->
-<div class="bg-canvas text-slate flex h-screen antialiased overflow-hidden relative no-select" tabindex="-1"
-  (click)="onDocumentClick()" (keydown)="onDocumentClick()">
+<div class="bg-canvas text-slate flex h-screen antialiased overflow-hidden relative no-select">
   <!-- Screen-reader page title anchors the heading hierarchy (h2/h3 in children are valid descendants) -->
   <h1 class="sr-only">Marble Finances</h1>
 
@@ -140,7 +139,7 @@
     widthClass="w-full max-w-md" [buttons]="deleteMonthButtons()" (dismiss)="store.closeDeleteMonthModal()">
   </app-modal>
 
-  <div #tooltipPopover popover="manual"
+  <div #tooltipPopover popover="manual" role="tooltip"
     class="fixed z-9999 pointer-events-none bg-white px-4 py-2 rounded-[14px] border border-gray-200/50 shadow-xl flex items-center gap-2"
     style="position: fixed; top: 0; left: 0; margin: 0; width: max-content">
 
@@ -148,29 +147,6 @@
       {{ tooltipService.getTooltipLabel()() }}
     </span>
   </div>
-
-  <style>
-    [popover] {
-      opacity: 0;
-      transform: scale(0.95);
-      transition:
-        opacity 0.1s ease-out,
-        transform 0.1s ease-out,
-        display 0.1s ease-out allow-discrete;
-    }
-
-    [popover]:popover-open {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    @starting-style {
-      [popover]:popover-open {
-        opacity: 0;
-        transform: scale(0.95);
-      }
-    }
-  </style>
 
   <!-- Empty State / Initial Load -->
   @if (store.months().length === 0) {
@@ -188,10 +164,10 @@
       <!-- Action Cards -->
       <div class="grid grid-cols-2 gap-4 w-full">
         <!-- New Portfolio -->
-        <button (click)="createFreshPortfolio()"
+        <button type="button" (click)="createFreshPortfolio()"
           class="flex flex-col items-center gap-3 px-6 py-6 rounded-3xl bg-white text-slate hover:bg-gray-50 transition-all shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] cursor-pointer interactive-element border-2 border-gray-100">
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16"
-            class="text-slate/70">
+            class="text-slate/70" aria-hidden="true">
             <path
               d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2z" />
           </svg>
@@ -223,7 +199,7 @@
         Import Guide &amp; CSV Converter / Validator
       </button>
 
-      <input type="file" #fileImporter accept=".json,.csv" class="hidden" (change)="importData($event)" />
+      <input type="file" #fileImporter accept=".json,.csv" class="hidden" aria-label="Import portfolio JSON or CSV file" (change)="importData($event)" />
     </div>
   </div>
   }
@@ -241,7 +217,7 @@
         [style.grid-template-columns]="'auto repeat(12, min-content)'"
         [style.grid-template-rows]="'repeat(' + store.monthsByYear().length + ', auto)'">
         @for (
-        group of store.monthsByYear();
+        group of calendarGroups();
         track group.year;
         let yearIdx = $index;
         let lastYear = $last
@@ -276,7 +252,7 @@
         @for (item of group.items; track item.month.id) {
         <!-- Calculate fixed column based on actual month name to align Aprils with Aprils, etc. -->
         <div [id]="'month-board-' + item.index" class="relative h-full" [style.grid-row]="yearIdx + 1"
-          [style.grid-column]="getMonthColumn(item.month.date)">
+          [style.grid-column]="item.column">
           @defer (when store.months().length > 0) {
           <app-month-board [monthIndex]="item.index" />
           }
@@ -293,19 +269,21 @@
         }
 
         <!-- Month Skeletons-->
-        @for (mIdx of getMissingMonthIndices(group); track mIdx) {
+        @for (m of group.missingMonths; track m.idx) {
         <div
           class="w-full h-full min-w-5xl min-h-5xl border-2 border-gray-200 rounded-[48px] bg-slate/3 backdrop-blur-[2px] flex flex-col items-center justify-center gap-8 z-0 shadow-inner group transition-all duration-300"
-          [style.grid-row]="yearIdx + 1" [style.grid-column]="mIdx + 1">
+          [style.grid-row]="yearIdx + 1" [style.grid-column]="m.idx + 1">
           <button
+            type="button"
+            [attr.aria-label]="'Add ' + m.name + ' ' + group.year"
             class="w-24 h-24 rounded-full bg-slate shadow-lg border-2 border-slate/10 flex items-center justify-center transition-all duration-300 opacity-20 text-white hover:opacity-100 hover:scale-110 cursor-pointer"
-            (click)="addSpecificMonth(+group.year, mIdx)">
+            (click)="addSpecificMonth(+group.year, m.idx)">
             <span class="text-5xl font-black pointer-events-none">+</span>
           </button>
 
           <div class="flex flex-col items-center gap-2 opacity-100 group-hover:scale-105 transition-all duration-700">
             <span class="text-6xl font-black text-slate-600 leading-none select-none">{{
-              getMonthNameFromIndex(mIdx) || 'Unknown'
+              m.name
               }}</span>
             <span
               class="text-4xl font-black text-slate-600 tracking-[0.2em] leading-none select-none ml-[0.2em] uppercase">{{
@@ -338,16 +316,16 @@
       class="p-4 hover:bg-gray-50 text-slate transition-colors border-b border-gray-100 flex items-center justify-center interactive-element"
       aria-label="Zoom in">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-plus-lg"
-        viewBox="0 0 16 16">
+        viewBox="0 0 16 16" aria-hidden="true">
         <path fill-rule="evenodd"
           d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2Z" />
       </svg>
     </button>
-    <button (click)="zoomOut($event)"
+    <button type="button" (click)="zoomOut($event)"
       class="p-4 hover:bg-gray-50 text-slate transition-colors flex items-center justify-center interactive-element"
       aria-label="Zoom out">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-dash-lg"
-        viewBox="0 0 16 16">
+        viewBox="0 0 16 16" aria-hidden="true">
         <path fill-rule="evenodd" d="M2 8a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1H2.5A.5.5 0 0 1 2 8Z" />
       </svg>
     </button>

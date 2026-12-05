@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   AI_CONVERSION_PROMPT,
   ImportValidationResult,
@@ -18,6 +27,8 @@ import { ModalButton, ModalComponent } from './modal.component';
 export class ImportGuideModalComponent {
   store = inject(FinanceStore);
   private importService = inject(PortfolioImportService);
+  private destroyRef = inject(DestroyRef);
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   activeTab = signal<'guide' | 'validator'>('guide');
   rawInput = signal<string>('');
@@ -67,6 +78,10 @@ export class ImportGuideModalComponent {
           }
         }
       });
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
     });
   }
 
@@ -122,12 +137,13 @@ export class ImportGuideModalComponent {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(this.aiPrompt);
+        this.copiedPrompt.set(true);
+        if (this.copiedTimer) clearTimeout(this.copiedTimer);
+        this.copiedTimer = setTimeout(() => this.copiedPrompt.set(false), 2500);
       } catch {
         // Ignore clipboard denial in restricted contexts
       }
     }
-    this.copiedPrompt.set(true);
-    setTimeout(() => this.copiedPrompt.set(false), 2500);
   }
 
   downloadSampleCsv() {
