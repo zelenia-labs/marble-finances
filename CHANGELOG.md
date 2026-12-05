@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/zelenia-labs/marble-finances/compare/v1.0.0...v1.1.0) (2026-12-05)
+
+
+### Features
+
+* **export:** prefix exported backup filenames with YYYYMMDD ([#17](https://github.com/zelenia-labs/marble-finances/issues/17)) ([9acb3f4](https://github.com/zelenia-labs/marble-finances/commit/9acb3f4b9e72464d170970d687b0f6b56a10ce2f))
+
 ## 1.0.0 (2026-12-05)
 
 
