@@ -1,0 +1,30 @@
+# Changelog
+
+## 1.0.0 (2026-12-05)
+
+
+### Features
+
+* add maxTier input to marble-stack to restrict hierarchy and enforce single-column layout for top-tier blocks ([8e778e4](https://github.com/zelenia-labs/marble-finances/commit/8e778e4f7542959b67618421699ae45213ff6c89))
+* add schema validation for imported portfolio data in persistence service and include unit tests ([13b256d](https://github.com/zelenia-labs/marble-finances/commit/13b256d64ee1c1eb1be5863f71b226da2d3479f8))
+* add simulated growth scripts and update UI components with refined styling and demo data generation ([d92f303](https://github.com/zelenia-labs/marble-finances/commit/d92f303b7f7bc1f79bc3202ca64077eaf15d40d1))
+* add subtasks to backlog for decomposing main app component into smaller modules ([37b5b09](https://github.com/zelenia-labs/marble-finances/commit/37b5b09119451b6ba1f2d6fcb1168e1a5283ce0b))
+* add threshold rounding to marble stacks and update cash flow UI components ([e16abef](https://github.com/zelenia-labs/marble-finances/commit/e16abef7e84c735aa8bacf2ab7e62c4968f4dd19))
+* consolidate secondary actions into a new overflow menu and promote undo to a primary button ([d550611](https://github.com/zelenia-labs/marble-finances/commit/d550611a8a5ce4339dfb725d682d32c32ab26e3e))
+* enable autoCsp security configuration in angular.json ([39a373c](https://github.com/zelenia-labs/marble-finances/commit/39a373cb423a034bdd88a6fc4d139d2f3142e31c))
+* hide navigation when empty and update month skeleton styling ([69a0fbc](https://github.com/zelenia-labs/marble-finances/commit/69a0fbca91b07a71cf1c1d585137078cf071b647))
+* implement changelog and undo functionality with revert confirmation modal ([350a9bf](https://github.com/zelenia-labs/marble-finances/commit/350a9bf7d18c551be73b33111e5f175f1295e779))
+* implement finance services for data calculation, state mutation, and persistence logic ([3bab508](https://github.com/zelenia-labs/marble-finances/commit/3bab5086713a54ce2b5a9788b43b2c3eba999c58))
+* implement gapless timeline connector lines and update history panel layout and alignment ([a767d0d](https://github.com/zelenia-labs/marble-finances/commit/a767d0d07d481ebc3d36a99955ac035f26d23765))
+* implement hierarchical marble stacking system with Viginti, Deca, and Penta block types ([2c36eb4](https://github.com/zelenia-labs/marble-finances/commit/2c36eb4aff666e446744f0dbf929b806671f875c))
+* implement interactive zoom controls with auto-hide behavior and unit tests ([0f4dea0](https://github.com/zelenia-labs/marble-finances/commit/0f4dea02a24260a1d9c484249de3f06f38492ec0))
+* improve settings modal accessibility and update legend typography and layout styling ([979910c](https://github.com/zelenia-labs/marble-finances/commit/979910c9fbe77080b64c05f56dc51d6ca2ed767e))
+* make marble stack grid size configurable via store and update layout logic ([0878f37](https://github.com/zelenia-labs/marble-finances/commit/0878f37048a44b3dab7cb6786cee98dbc51372fd))
+* migrate marble stack rendering from DOM nodes to SVG to improve rendering performance ([2642f18](https://github.com/zelenia-labs/marble-finances/commit/2642f189733e845030b751a945e3fb6d21336c5c))
+* **portfolio:** confirm backup download for unsaved changes on unload ([bca80f0](https://github.com/zelenia-labs/marble-finances/commit/bca80f0dc8bb662d3740c67b1294d82c236bed99))
+* replace default chart tooltips with a custom HTML implementation for improved styling and positioning ([5d8b509](https://github.com/zelenia-labs/marble-finances/commit/5d8b509391060efaba7a6cce1e2fa10360f3a523))
+
+
+### Bug Fixes
+
+* add storage availability checks to persistence service and mock dependency in unit tests, and update backlog with component extraction tasks ([7117fc5](https://github.com/zelenia-labs/marble-finances/commit/7117fc5716dc0d590cb7e629c0fadd87fa70caae))
