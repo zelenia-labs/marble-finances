@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { AssetCategory, MonthRecord } from '../store/finance.store';
+import { AssetCategory, CashFlowItem, MonthRecord } from '../store/finance.store';
 import { TAILWIND_COLOR_MAP } from '../utils/color.util';
 
 export interface MonthStats {
@@ -15,6 +15,41 @@ export interface YearGroup {
   year: string;
   ytd: number;
   items: { month: MonthRecord; index: number }[];
+}
+
+export interface SummaryBreakdown {
+  today: number;
+  previous: number | null;
+  startOfYear: number | null;
+  todayVsPrevious: number | null;
+  todayVsStartOfYear: number | null;
+  previousVsStartOfYear: number | null;
+}
+
+export interface ComparisonCategoryMetric {
+  label: string;
+  color: string;
+  baseVal: number;
+  targetVal: number;
+  diff: number;
+  pctChange: number | null;
+}
+
+export interface ComparisonMetrics {
+  categories: ComparisonCategoryMetric[];
+  netWorthDiff: number;
+  netWorthGrowthPct: number | null;
+}
+
+/**
+ * Computes percentage change from baseline to current.
+ * Returns null when baseline is zero or inputs are non-finite to avoid division by zero.
+ */
+export function calculatePercentageChange(current: number, baseline: number): number | null {
+  if (!Number.isFinite(current) || !Number.isFinite(baseline) || baseline === 0) {
+    return null;
+  }
+  return ((current - baseline) / baseline) * 100;
 }
 
 @Injectable({
@@ -42,7 +77,7 @@ export class FinanceCalculatorService {
       if (g.items.length > 0) {
         const startVal = this.sumAssets(g.items[0].month.assetCategories);
         const endVal = this.sumAssets(g.items[g.items.length - 1].month.assetCategories);
-        g.ytd = startVal === 0 ? 0 : ((endVal - startVal) / startVal) * 100;
+        g.ytd = calculatePercentageChange(endVal, startVal) ?? 0;
       }
     });
 
@@ -59,14 +94,14 @@ export class FinanceCalculatorService {
 
       if (idx > 0) {
         const prevTotal = this.sumAssets(months[idx - 1].assetCategories);
-        mtm = prevTotal === 0 ? 0 : ((currentTotal - prevTotal) / prevTotal) * 100;
+        mtm = calculatePercentageChange(currentTotal, prevTotal) ?? 0;
       }
 
       const year = m.date.split(' ').pop();
       const earliestThisYear = months.find((month) => month.date.endsWith(year!));
       if (earliestThisYear) {
         const firstTotal = this.sumAssets(earliestThisYear.assetCategories);
-        ytd = firstTotal === 0 ? 0 : ((currentTotal - firstTotal) / firstTotal) * 100;
+        ytd = calculatePercentageChange(currentTotal, firstTotal) ?? 0;
       }
 
       const cashTotal = m.assetCategories
@@ -144,5 +179,135 @@ export class FinanceCalculatorService {
     ];
 
     return { labels, compositionDatasets, totalValueData, totalValueDataset };
+  }
+
+  /**
+   * Computes Value Vault breakdown (Today, Previous, Start-of-Year totals and growth deltas).
+   */
+  calculateSummaryBreakdown(months: MonthRecord[], monthIndex: number): SummaryBreakdown {
+    if (months.length === 0 || monthIndex < 0 || monthIndex >= months.length) {
+      return {
+        today: 0,
+        previous: null,
+        startOfYear: null,
+        todayVsPrevious: null,
+        todayVsStartOfYear: null,
+        previousVsStartOfYear: null,
+      };
+    }
+
+    const current = months[monthIndex];
+    const today = this.sumAssets(current.assetCategories);
+    const previous = monthIndex > 0 ? this.sumAssets(months[monthIndex - 1].assetCategories) : null;
+
+    const year = current.date.split(' ').pop();
+    const earliestThisYear = year ? months.find((m) => m.date.endsWith(year)) : undefined;
+    const startOfYear = earliestThisYear ? this.sumAssets(earliestThisYear.assetCategories) : null;
+
+    return {
+      today,
+      previous,
+      startOfYear,
+      todayVsPrevious: previous !== null ? calculatePercentageChange(today, previous) : null,
+      todayVsStartOfYear:
+        startOfYear !== null ? calculatePercentageChange(today, startOfYear) : null,
+      previousVsStartOfYear:
+        previous !== null && startOfYear !== null
+          ? calculatePercentageChange(previous, startOfYear)
+          : null,
+    };
+  }
+
+  /**
+   * Computes normalized expense vs savings percentages from a month's cash flow items.
+   */
+  calculateExpenseSavingsRatio(flow: CashFlowItem[]): {
+    expensesPct: number;
+    savingsPct: number;
+  } {
+    const expenses = flow
+      .filter((i) => i.parentCategory === 'expense')
+      .reduce((t, i) => t + i.val, 0);
+    const savings = flow
+      .filter((i) => i.parentCategory === 'savings')
+      .reduce((t, i) => t + i.val, 0);
+    const total = expenses + savings;
+    if (total <= 0) {
+      return { expensesPct: 0, savingsPct: 0 };
+    }
+    return {
+      expensesPct: (expenses / total) * 100,
+      savingsPct: (savings / total) * 100,
+    };
+  }
+
+  /**
+   * Computes category-level and net-worth comparison metrics between base and target months.
+   */
+  calculateComparisonMetrics(
+    baseMonth: MonthRecord | undefined,
+    targetMonth: MonthRecord | undefined,
+    baseStats: MonthStats | undefined,
+    targetStats: MonthStats | undefined,
+  ): ComparisonMetrics {
+    if (!baseMonth || !targetMonth) {
+      return { categories: [], netWorthDiff: 0, netWorthGrowthPct: null };
+    }
+
+    const map = new Map<
+      string,
+      { label: string; color: string; baseVal: number; targetVal: number }
+    >();
+
+    baseMonth.assetCategories.forEach((c) => {
+      const key = c.label.toLowerCase().trim();
+      map.set(key, {
+        label: c.label,
+        color: c.color,
+        baseVal: c.assets.reduce((sum, a) => sum + a.val, 0),
+        targetVal: 0,
+      });
+    });
+
+    targetMonth.assetCategories.forEach((c) => {
+      const key = c.label.toLowerCase().trim();
+      const val = c.assets.reduce((sum, a) => sum + a.val, 0);
+      const existing = map.get(key);
+      if (existing) {
+        existing.targetVal = val;
+      } else {
+        map.set(key, { label: c.label, color: c.color, baseVal: 0, targetVal: val });
+      }
+    });
+
+    const baseOrder = baseMonth.assetCategories.map((c) => c.label.toLowerCase().trim());
+
+    const categories: ComparisonCategoryMetric[] = Array.from(map.values())
+      .sort((a, b) => {
+        const indexA = baseOrder.indexOf(a.label.toLowerCase().trim());
+        const indexB = baseOrder.indexOf(b.label.toLowerCase().trim());
+        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+        if (indexA !== -1) return -1;
+        if (indexB !== -1) return 1;
+        return b.baseVal - a.baseVal;
+      })
+      .map((cat) => ({
+        ...cat,
+        diff: cat.baseVal - cat.targetVal,
+        pctChange: calculatePercentageChange(cat.baseVal, cat.targetVal),
+      }));
+
+    const netWorthDiff =
+      baseStats && targetStats ? baseStats.liquidNetWorth - targetStats.liquidNetWorth : 0;
+    const netWorthGrowthPct =
+      baseStats && targetStats
+        ? calculatePercentageChange(baseStats.liquidNetWorth, targetStats.liquidNetWorth)
+        : null;
+
+    return {
+      categories,
+      netWorthDiff,
+      netWorthGrowthPct,
+    };
   }
 }

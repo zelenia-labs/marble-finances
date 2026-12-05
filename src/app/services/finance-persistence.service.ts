@@ -87,13 +87,20 @@ export class FinancePersistenceService {
     }
   }
 
+  formatExportDatePrefix(date: Date = new Date()): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}${month}${day}`;
+  }
+
   exportData(data: unknown): void {
     if (typeof window === 'undefined') return;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `marble-finances-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `${this.formatExportDatePrefix()}-marble-finances-export.json`;
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -1,8 +1,10 @@
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { FinanceCalculatorService } from '../../services/finance-calculator.service';
 import { TooltipService } from '../../services/tooltip.service';
 import { FinanceStore } from '../../store/finance.store';
+import { formatRatioPercentage } from '../../utils/financial-format.util';
 import { ActionItemsComponent } from '../action-items/action-items.component';
 import { AssetCategoryComponent } from '../asset-category/asset-category.component';
 import { MonthlyCashFlowComponent } from '../monthly-cash-flow/monthly-cash-flow.component';
@@ -28,6 +30,7 @@ export class MonthBoardComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
   tooltipService = inject(TooltipService);
+  private calculator = inject(FinanceCalculatorService);
 
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
   assetCategories = computed(() => this.monthRecord().assetCategories);
@@ -44,21 +47,9 @@ export class MonthBoardComponent {
       },
   );
 
-  expenseSavingsRatio = computed(() => {
-    const expenses = this.monthRecord()
-      .flow.filter((i) => i.parentCategory === 'expense')
-      .reduce((t, i) => t + i.val, 0);
-    const savings = this.monthRecord()
-      .flow.filter((i) => i.parentCategory === 'savings')
-      .reduce((t, i) => t + i.val, 0);
-    const total = expenses + savings;
-    return total > 0
-      ? {
-          expensesPct: (expenses / total) * 100,
-          savingsPct: (savings / total) * 100,
-        }
-      : { expensesPct: 0, savingsPct: 0 };
-  });
+  expenseSavingsRatio = computed(() =>
+    this.calculator.calculateExpenseSavingsRatio(this.monthRecord().flow),
+  );
 
   cashInvRatio = computed(() => {
     return {
@@ -66,6 +57,10 @@ export class MonthBoardComponent {
       invPct: this.stats().investmentsPercent,
     };
   });
+
+  formatRatio(value: number): string {
+    return formatRatioPercentage(value);
+  }
 
   updateOverview(
     event: Event,

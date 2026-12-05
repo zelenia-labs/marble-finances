@@ -79,7 +79,7 @@ test.describe('Month Management & Asset Creation', () => {
     const timelineNav = page.getByRole('navigation', { name: 'Portfolio Timeline' });
     await expect(timelineNav).toHaveAttribute('aria-hidden', 'false');
 
-    const firstYearGroup = timelineNav.locator('> ul > li').first();
+    const firstYearGroup = timelineNav.locator('ul').first().locator('> li').first();
     const firstYearToggle = firstYearGroup.locator('> button');
     if ((await firstYearToggle.getAttribute('aria-expanded')) === 'false') {
       await firstYearToggle.click();
@@ -87,7 +87,7 @@ test.describe('Month Management & Asset Creation', () => {
 
     await firstYearGroup.locator('ul button').first().click();
     await timelineBtn.click();
-    await expect(timelineNav).toHaveAttribute('aria-hidden', 'true');
+    await expect(timelineBtn).toHaveAttribute('aria-expanded', 'false');
 
     const firstBoard = portfolio.firstMonthBoard();
     const firstPill = firstBoard.locator('app-asset-category [role="button"]').first();

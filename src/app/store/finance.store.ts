@@ -183,21 +183,7 @@ const initialState: MarbleFinancesState = {
   importInitialFileName: '',
 };
 
-/**
- * Human-friendly currency formatting (Utility)
- */
-export function formatHumanUSD(marbles: number, multiplier: number): string {
-  const val = marbles * multiplier;
-  if (Math.abs(val) >= 1000000) {
-    const m = val / 1000000;
-    return `$${Number.isInteger(m) ? m : m.toFixed(1)}M`;
-  }
-  if (Math.abs(val) >= 1000) {
-    const k = val / 1000;
-    return `$${Number.isInteger(k) ? k : k.toFixed(1)}K`;
-  }
-  return `$${Math.round(val)}`;
-}
+export { formatHumanUSD } from '../utils/financial-format.util';
 
 export function sumAssets(assetCategories: AssetCategory[]): number {
   return assetCategories.reduce((total, a) => total + a.assets.reduce((s, sa) => s + sa.val, 0), 0);
