@@ -19,6 +19,14 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Do not add git-based or tarball URL dependencies unless explicitly approved.
 - Do not run npm update, npx npm-check-updates, or any blind upgrade command. Review each update individually.
 
+## Commit & Release Conventions
+
+- Local commits are enforced by `.husky/commit-msg` (`pnpm exec commitlint --edit "$1"`) using `@commitlint/config-conventional` in `.commitlintrc.json`.
+- Commit messages and Pull Request titles (validated in CI by `.github/workflows/pr-title-check.yml`) must follow Conventional Commits (`<type>(<optional-scope>): <description in imperative mood, lowercase>`).
+- Permitted types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Automated releases run via Release Please (`.github/workflows/release-please.yml`): `feat:` triggers a **MINOR** bump, `fix:` / `perf:` trigger a **PATCH** bump, and `feat!:` / `fix!:` / `BREAKING CHANGE:` trigger a **MAJOR** bump.
+- Future PR workflows should skip `release-please` branches using `if: "${{ !startsWith(github.head_ref, 'release-please') }}"`.
+
 ## TypeScript Best Practices
 
 - Use strict type checking
