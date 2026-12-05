@@ -24,7 +24,7 @@
         <!-- Category Differences Row (No Panning/Hover effects as they're static data) -->
         <div class="flex gap-4 items-stretch flex-1 overflow-x-auto custom-scrollbar">
             @for (cat of categories(); track cat.label) {
-            @let cDiff = cat.baseVal - cat.targetVal;
+            @let cDiff = cat.diff;
             @if (cDiff !== 0) {
             <div class="flex flex-col p-6 rounded-[32px] bg-white border-2 items-stretch min-w-[220px] shadow-sm transition-all"
                 [class.border-emerald-100]="cDiff > 0" [class.border-rose-100]="cDiff < 0">
@@ -46,7 +46,7 @@
                         <span class="text-[9px] font-bold text-gray-400 uppercase tracking-tighter">Net Change</span>
                         <span class="text-[10px] font-black" [class.text-emerald-600]="cDiff > 0"
                             [class.text-rose-600]="cDiff < 0">
-                            {{((cDiff / (cat.targetVal || 1)) * 100) | number:'1.1-1'}}%
+                            {{ cat.pctChange | signedPercent }}
                         </span>
                     </div>
                 </div>
@@ -58,7 +58,7 @@
         <!-- Accented Summary Section (Force Height Match and Shrink Prevention) -->
         <div class="shrink-0 flex items-stretch pl-10 border-l-2 border-gray-100">
             @if (baseStats() && targetStats()) {
-            @let diff = baseStats()!.liquidNetWorth - targetStats()!.liquidNetWorth;
+            @let diff = metrics().netWorthDiff;
             <div class="flex flex-col items-end h-full">
                 <div class="px-8 py-6 rounded-[36px] flex flex-col justify-center items-end gap-1 bg-white border-4 shadow-xl ring-4 ring-slate/5 flex-1"
                     [class.border-emerald-500/20]="diff > 0" [class.border-rose-500/20]="diff < 0"
@@ -71,7 +71,7 @@
                         <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Growth</span>
                         <span class="px-2 py-0.5 rounded text-[11px] font-black text-white"
                             [class.bg-emerald-500]="diff >= 0" [class.bg-rose-500]="diff < 0">
-                            {{ (diff / targetStats()!.liquidNetWorth * 100) | number:'1.2-2' }}%
+                            {{ metrics().netWorthGrowthPct | signedPercent }}
                         </span>
                     </div>
                 </div>

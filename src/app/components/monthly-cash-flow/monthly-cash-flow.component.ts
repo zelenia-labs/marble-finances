@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, inject, computed, input } from '@angular/core';
 
 import { FinanceStore, CashFlowItem, formatHumanUSD } from '../../store/finance.store';
+import { FinanceCalculatorService } from '../../services/finance-calculator.service';
 import { getColorProps } from '../../utils/color.util';
 import { TooltipService } from '../../services/tooltip.service';
 import { MarbleStackComponent } from '../marble-stack/marble-stack.component';
@@ -19,6 +20,7 @@ export interface GroupedCashFlowItem extends CashFlowItem {
 export class MonthlyCashFlowComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
+  private calculator = inject(FinanceCalculatorService);
   tooltip = inject(TooltipService);
   private destroyRef = inject(DestroyRef);
 
@@ -99,17 +101,9 @@ export class MonthlyCashFlowComponent {
       .reduce((t, i) => t + i.val, 0),
   );
 
-  expenseSavingsRatio = computed(() => {
-    const exp = this.combinedFlowTotal();
-    const sav = this.savingsTotal();
-    const total = exp + sav;
-    return total > 0
-      ? {
-          expensesPct: (exp / total) * 100,
-          savingsPct: (sav / total) * 100,
-        }
-      : { expensesPct: 0, savingsPct: 0 };
-  });
+  expenseSavingsRatio = computed(() =>
+    this.calculator.calculateExpenseSavingsRatio(this.monthRecord().flow),
+  );
 
   getFullBlocks(val: number): number[] {
     return Array(Math.floor(val)).fill(0);

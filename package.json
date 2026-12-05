@@ -15,7 +15,8 @@
     "lint": "ng lint",
     "test:ci": "ng test --watch=false",
     "test:coverage": "ng test --watch=false --coverage --coverage-reporters=text --coverage-reporters=html --coverage-reporters=json-summary",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify": "pnpm run lint && pnpm run test:ci && pnpm run build && pnpm run test:e2e"
   },
   "private": true,
   "dependencies": {

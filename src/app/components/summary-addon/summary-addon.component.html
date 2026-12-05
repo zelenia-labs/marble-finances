@@ -15,7 +15,7 @@
          <span class="text-[28px] font-black text-[#314158] leading-none tracking-tight mb-3">{{ rows().startOfYear !== null ? fmt(rows().startOfYear!) : '—' }}</span>
          <span class="text-[13px] font-black px-2.5 py-1 rounded-full inline-block" 
                [class]="pcts().todayVsStartOfYear !== null && isPositive(pcts().todayVsStartOfYear!) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-           {{ pcts().todayVsStartOfYear !== null ? (pcts().todayVsStartOfYear! >= 0 ? '+' : '') + (pcts().todayVsStartOfYear! | number:'1.2-2') + '%' : '—' }}
+           {{ pcts().todayVsStartOfYear | signedPercent }}
          </span>
        </div>
 
@@ -25,7 +25,7 @@
          <span class="text-[28px] font-black text-[#314158] leading-none tracking-tight mb-3">{{ rows().previous !== null ? fmt(rows().previous!) : '—' }}</span>
          <span class="text-[13px] font-black px-2.5 py-1 rounded-full inline-block" 
                [class]="pcts().previousVsStartOfYear !== null && isPositive(pcts().previousVsStartOfYear!) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-           {{ pcts().previousVsStartOfYear !== null ? (pcts().previousVsStartOfYear! >= 0 ? '+' : '') + (pcts().previousVsStartOfYear! | number:'1.2-2') + '%' : '—' }}
+           {{ pcts().previousVsStartOfYear | signedPercent }}
          </span>
        </div>
 
@@ -43,16 +43,16 @@
          <span class="text-[28px] font-black text-[#314158] leading-none tracking-tight mb-3">{{ fmt(rows().today) }}</span>
          <span class="text-[13px] font-black px-2.5 py-1 rounded-full inline-block" 
                [class]="pcts().todayVsPrevious !== null && isPositive(pcts().todayVsPrevious!) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-           {{ pcts().todayVsPrevious !== null ? (pcts().todayVsPrevious! >= 0 ? '+' : '') + (pcts().todayVsPrevious! | number:'1.2-2') + '%' : '—' }}
+           {{ pcts().todayVsPrevious | signedPercent }}
          </span>
        </div>
 
        <!-- UNIT: Liquid -->
        <div class="flex flex-col items-start px-1">
          <h4 class="text-[13px] font-black uppercase tracking-widest text-slate-500 mb-2">LIQUID</h4>
-         <span class="text-[28px] font-black text-[#314158] leading-none tracking-tight mb-3">${{(liquidNetWorth() * store.marbleMultiplier()) | number:'1.0-0'}}</span>
+         <span class="text-[28px] font-black text-[#314158] leading-none tracking-tight mb-3">{{ fmtExact(liquidNetWorth()) }}</span>
          <span class="text-[13px] font-black px-2.5 py-1 rounded-full inline-block" [class]="isPositive(mtm()) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-           {{mtm() >= 0 ? '+' : ''}}{{mtm() | number:'1.2-2'}}%
+           {{ mtm() | signedPercent }}
          </span>
        </div>
 

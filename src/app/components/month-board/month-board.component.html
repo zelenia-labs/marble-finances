@@ -66,9 +66,9 @@
               <!-- Bottom: Percentages (Flow Value Standard) -->
               <div class="flex justify-between w-full">
                 <span class="text-[16px] font-black text-[#314158] leading-none">{{
-                  expenseSavingsRatio().savingsPct.toFixed(0) }}%</span>
+                  formatRatio(expenseSavingsRatio().savingsPct) }}</span>
                 <span class="text-[16px] font-black text-[#314158] leading-none">{{
-                  expenseSavingsRatio().expensesPct.toFixed(0) }}%</span>
+                  formatRatio(expenseSavingsRatio().expensesPct) }}</span>
               </div>
             </div>
 
@@ -91,10 +91,8 @@
               </div>
               <!-- Bottom: Percentages (Flow Value Standard) -->
               <div class="flex justify-between w-full">
-                <span class="text-[16px] font-black text-[#314158] leading-none">{{ cashInvRatio().cashPct.toFixed(0)
-                  }}%</span>
-                <span class="text-[16px] font-black text-[#314158] leading-none">{{ cashInvRatio().invPct.toFixed(0)
-                  }}%</span>
+                <span class="text-[16px] font-black text-[#314158] leading-none">{{ formatRatio(cashInvRatio().cashPct) }}</span>
+                <span class="text-[16px] font-black text-[#314158] leading-none">{{ formatRatio(cashInvRatio().invPct) }}</span>
               </div>
             </div>
 

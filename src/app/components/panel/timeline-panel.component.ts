@@ -6,10 +6,10 @@ import {
   signal,
   output,
 } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { FinanceStore } from '../../store/finance.store';
 import { TooltipService } from '../../services/tooltip.service';
 import { PanelComponent } from './panel.component';
+import { SignedPercentPipe } from '../../pipes/signed-percent.pipe';
 
 interface TimelineYear {
   year: string;
@@ -20,7 +20,7 @@ interface TimelineYear {
 
 @Component({
   selector: 'app-timeline-panel',
-  imports: [DecimalPipe, PanelComponent],
+  imports: [SignedPercentPipe, PanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-panel
@@ -54,7 +54,7 @@ interface TimelineYear {
                   [class.opacity-100]="grp.isExpanded"
                 >
                   <span class="sr-only">Year to date performance: </span>
-                  {{ grp.ytd >= 0 ? '+' : '' }}{{ grp.ytd | number: '1.0-1' }}%
+                  {{ grp.ytd | signedPercent }}
                 </span>
               }
             </button>
@@ -109,7 +109,7 @@ interface TimelineYear {
                             [class.opacity-100]="store.activeTimelineIndex() === m.index"
                           >
                             <span class="sr-only">Month over month: </span>
-                            {{ m.mtm >= 0 ? '+' : '' }}{{ m.mtm | number: '1.0-1' }}%
+                            {{ m.mtm | signedPercent }}
                           </span>
                         }
                       </div>

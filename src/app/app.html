@@ -58,13 +58,13 @@
                 class="text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums"
                 [class]="summary.mtm >= 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'"
               >
-                MTM {{ summary.mtm >= 0 ? '+' : '' }}{{ summary.mtm | number: '1.1-1' }}%
+                MTM {{ summary.mtm | signedPercent }}
               </span>
               <span
                 class="text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums"
                 [class]="summary.ytd >= 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'"
               >
-                YTD {{ summary.ytd >= 0 ? '+' : '' }}{{ summary.ytd | number: '1.1-1' }}%
+                YTD {{ summary.ytd | signedPercent }}
               </span>
             </div>
           </div>
@@ -265,7 +265,7 @@
                         ? 'bg-emerald-100 text-emerald-800'
                         : 'bg-rose-100 text-rose-800'
                     ">
-                {{ group.ytd >= 0 ? '+' : '' }}{{ group.ytd | number: '1.2-2' }}%
+                {{ group.ytd | signedPercent }}
               </span>
             </div>
             }

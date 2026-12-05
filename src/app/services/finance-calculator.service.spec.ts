@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MonthRecord } from '../store/finance.store';
-import { FinanceCalculatorService } from './finance-calculator.service';
+import {
+  calculatePercentageChange,
+  FinanceCalculatorService,
+} from './finance-calculator.service';
 
 describe('FinanceCalculatorService', () => {
   let service: FinanceCalculatorService;
@@ -152,5 +155,76 @@ describe('FinanceCalculatorService', () => {
 
     const chart = service.formatChartData(multiYear);
     expect(chart.compositionDatasets[0].backgroundColor).toBe('#A0AAB2');
+  });
+
+  it('should compute percentage change safely without division by zero', () => {
+    expect(calculatePercentageChange(110, 100)).toBeCloseTo(10, 4);
+    expect(calculatePercentageChange(75, 100)).toBeCloseTo(-25, 4);
+    expect(calculatePercentageChange(50, 0)).toBeNull();
+    expect(calculatePercentageChange(Number.NaN, 100)).toBeNull();
+    expect(calculatePercentageChange(100, Number.POSITIVE_INFINITY)).toBeNull();
+  });
+
+  it('should compute summary breakdown for multi-month and first-month edge cases', () => {
+    const febBreakdown = service.calculateSummaryBreakdown(sampleMonths, 1);
+    expect(febBreakdown.today).toBe(150);
+    expect(febBreakdown.previous).toBe(100);
+    expect(febBreakdown.startOfYear).toBe(100);
+    expect(febBreakdown.todayVsPrevious).toBeCloseTo(50, 2);
+    expect(febBreakdown.todayVsStartOfYear).toBeCloseTo(50, 2);
+    expect(febBreakdown.previousVsStartOfYear).toBeCloseTo(0, 2);
+
+    const janBreakdown = service.calculateSummaryBreakdown(sampleMonths, 0);
+    expect(janBreakdown.today).toBe(100);
+    expect(janBreakdown.previous).toBeNull();
+    expect(janBreakdown.todayVsPrevious).toBeNull();
+    expect(janBreakdown.previousVsStartOfYear).toBeNull();
+
+    const emptyBreakdown = service.calculateSummaryBreakdown([], 0);
+    expect(emptyBreakdown.today).toBe(0);
+    expect(emptyBreakdown.startOfYear).toBeNull();
+  });
+
+  it('should compute expense vs savings ratios including empty flow', () => {
+    const ratio = service.calculateExpenseSavingsRatio([
+      { id: 'f1', label: 'Rent', val: 44, color: 'bg-flow-orange', type: 'fixed', parentCategory: 'expense' },
+      { id: 'f2', label: '401k', val: 56, color: 'bg-flow-blue', type: 'savings', parentCategory: 'savings' },
+    ]);
+    expect(ratio.expensesPct).toBeCloseTo(44, 2);
+    expect(ratio.savingsPct).toBeCloseTo(56, 2);
+
+    expect(service.calculateExpenseSavingsRatio([])).toEqual({
+      expensesPct: 0,
+      savingsPct: 0,
+    });
+  });
+
+  it('should compute comparison metrics and return null pctChange for zero baselines', () => {
+    const stats = service.calculateMonthStats(sampleMonths);
+    const comparison = service.calculateComparisonMetrics(
+      sampleMonths[1],
+      sampleMonths[0],
+      stats.get('feb_2026'),
+      stats.get('jan_2026'),
+    );
+
+    const retirement = comparison.categories.find((c) => c.label === 'Retirement')!;
+    expect(retirement.diff).toBe(30);
+    expect(retirement.pctChange).toBeNull();
+
+    const cash = comparison.categories.find((c) => c.label === 'Cash')!;
+    expect(cash.diff).toBe(5);
+    expect(cash.pctChange).toBeCloseTo(25, 2);
+
+    expect(comparison.netWorthDiff).toBe(50);
+    expect(comparison.netWorthGrowthPct).toBeCloseTo(50, 2);
+
+    const zeroComparison = service.calculateComparisonMetrics(
+      sampleMonths[1],
+      sampleMonths[0],
+      stats.get('feb_2026'),
+      { ...stats.get('jan_2026')!, liquidNetWorth: 0 },
+    );
+    expect(zeroComparison.netWorthGrowthPct).toBeNull();
   });
 });

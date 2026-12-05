@@ -1,4 +1,4 @@
-import { DecimalPipe, NgOptimizedImage } from '@angular/common';
+import { NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +28,7 @@ import { TooltipService } from './services/tooltip.service';
 import { FinanceStore, formatHumanUSD } from './store/finance.store';
 import { CANVAS_SCALE } from './utils/canvas-scale.token';
 import { calculateCenteringCoordinates } from './utils/geometry.utils';
+import { SignedPercentPipe } from './pipes/signed-percent.pipe';
 
 @Component({
   selector: 'app-root',
@@ -46,7 +47,7 @@ import { calculateCenteringCoordinates } from './utils/geometry.utils';
     CompareSelectModalComponent,
     ComparisonOverlayComponent,
     ModalComponent,
-    DecimalPipe,
+    SignedPercentPipe,
   ],
   providers: [{ provide: CANVAS_SCALE, useFactory: () => inject(App).scale }],
   changeDetection: ChangeDetectionStrategy.OnPush,
