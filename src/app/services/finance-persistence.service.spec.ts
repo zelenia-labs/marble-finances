@@ -307,4 +307,36 @@ describe('FinancePersistenceService', () => {
       expect(parsed).toBeNull();
     });
   });
+
+  describe('exportData', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('should format YYYYMMDD date prefix with zero-padded month and day', () => {
+      expect(service.formatExportDatePrefix(new Date(2026, 0, 9))).toBe('20260109');
+      expect(service.formatExportDatePrefix(new Date(2026, 11, 5))).toBe('20261205');
+    });
+
+    it('should download JSON backup with YYYYMMDD-marble-finances-export.json filename', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 5, 14, 0, 0));
+
+      const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
+      const revokeObjectURLSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      const clickSpy = vi.fn();
+      const anchorMock = { href: '', download: '', click: clickSpy } as unknown as HTMLAnchorElement;
+      const createElementSpy = vi.spyOn(document, 'createElement').mockReturnValue(anchorMock);
+
+      service.exportData({ months: [] });
+
+      expect(createElementSpy).toHaveBeenCalledWith('a');
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
+      expect(anchorMock.href).toBe('blob:mock-url');
+      expect(anchorMock.download).toBe('20261205-marble-finances-export.json');
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
+    });
+  });
 });
