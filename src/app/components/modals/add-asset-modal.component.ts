@@ -1,11 +1,11 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  DestroyRef,
   ElementRef,
   inject,
   signal,
   effect,
-  ChangeDetectorRef,
   computed,
   viewChild,
   untracked,
@@ -29,12 +29,15 @@ import { ModalComponent, ModalButton } from './modal.component';
 })
 export class AddAssetModalComponent {
   store = inject(FinanceStore);
-  cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
 
-  assetName = '';
-  assetAmount: number | null = null;
-  flowCategory = 'fixed';
-  customFlowCategory = '';
+  assetName = signal('');
+  assetAmount = signal<number | null>(null);
+  flowCategory = signal('fixed');
+  customFlowCategory = signal('');
+  currentHue = signal(180);
+  private wheelRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private otherFocusTimer: ReturnType<typeof setTimeout> | null = null;
   availableColors = [
     'bg-asset-green',
     'bg-asset-purple',
@@ -71,7 +74,7 @@ export class AddAssetModalComponent {
 
   customExpenseCategories = computed(() => {
     const categories = new Set<string>();
-    const flow = this.store.months()[this.store.activeModalMonthIndex()].flow;
+    const flow = this.store.months()[this.store.activeModalMonthIndex()]?.flow ?? [];
     flow.forEach((f) => {
       if (f.parentCategory === 'expense' && f.type !== 'fixed' && f.type !== 'flexible') {
         categories.add(f.type);
@@ -82,7 +85,7 @@ export class AddAssetModalComponent {
 
   customSavingsCategories = computed(() => {
     const categories = new Set<string>();
-    const flow = this.store.months()[this.store.activeModalMonthIndex()].flow;
+    const flow = this.store.months()[this.store.activeModalMonthIndex()]?.flow ?? [];
     flow.forEach((f) => {
       if (f.parentCategory === 'savings' && f.type !== 'general') {
         categories.add(f.type);
@@ -93,38 +96,43 @@ export class AddAssetModalComponent {
 
   constructor() {
     // 1. Initial Reset Effect - only triggers when modal opens/closes or type changes
-    effect(() => {
+    effect((onCleanup) => {
       const isOpen = this.store.isAddModalOpen();
       const type = this.store.addModalType();
-      
+      let focusTimer: ReturnType<typeof setTimeout> | null = null;
+
       untracked(() => {
         if (isOpen) {
           if (this.store.addModalMode() === 'palette') {
-            this.assetName = '';
-            this.assetAmount = null;
-            setTimeout(() => this.nameInput()?.nativeElement?.focus(), 80);
+            this.assetName.set('');
+            this.assetAmount.set(null);
+            focusTimer = setTimeout(() => this.nameInput()?.nativeElement?.focus(), 80);
           }
           if (type === 'flow-expense') {
-            this.flowCategory = 'fixed';
-            this.customFlowCategory = '';
+            this.flowCategory.set('fixed');
+            this.customFlowCategory.set('');
           }
           if (type === 'flow-savings') {
-            this.flowCategory = 'general';
-            this.customFlowCategory = '';
+            this.flowCategory.set('general');
+            this.customFlowCategory.set('');
           }
-          this.cdr.markForCheck();
         }
+      });
+
+      onCleanup(() => {
+        if (focusTimer) clearTimeout(focusTimer);
       });
     });
 
     // 2. Custom Color Wheel Initialization Hook
-    effect(() => {
+    effect((onCleanup) => {
       const isOpen = this.store.isAddModalOpen();
       const mode = this.store.addModalMode();
-      
+      let initTimer: ReturnType<typeof setTimeout> | null = null;
+
       untracked(() => {
         if (isOpen && mode === 'custom') {
-          setTimeout(() => {
+          initTimer = setTimeout(() => {
             if (this.colorCanvas()) {
               this.initColorWheel();
               this.centerTarget();
@@ -132,8 +140,16 @@ export class AddAssetModalComponent {
           }, 50);
         }
       });
+
+      onCleanup(() => {
+        if (initTimer) clearTimeout(initTimer);
+      });
     });
 
+    this.destroyRef.onDestroy(() => {
+      if (this.wheelRetryTimer) clearTimeout(this.wheelRetryTimer);
+      if (this.otherFocusTimer) clearTimeout(this.otherFocusTimer);
+    });
   }
 
   preventInvalidChars(event: KeyboardEvent) {
@@ -153,24 +169,24 @@ export class AddAssetModalComponent {
 
   selectColor(col: string) {
     this.store.selectColorRef(col);
-    this.cdr.detectChanges();
   }
 
   confirmCustomColor() {
     this.store.confirmCustomColor();
-    this.cdr.detectChanges();
   }
 
   openCustom() {
     this.store.setAddModalMode('custom');
-    this.cdr.detectChanges();
   }
 
   initColorWheel(retries = 3) {
     const canvas = this.colorCanvas()?.nativeElement;
     if (!canvas) {
       if (retries > 0) {
-        setTimeout(() => { this.initColorWheel(retries - 1); }, 50);
+        if (this.wheelRetryTimer) clearTimeout(this.wheelRetryTimer);
+        this.wheelRetryTimer = setTimeout(() => {
+          this.initColorWheel(retries - 1);
+        }, 50);
       }
       return;
     }
@@ -235,11 +251,20 @@ export class AddAssetModalComponent {
     const sat = Math.round((Math.min(distance, radius) / radius) * 100);
 
     const hex = hslToHex(hue, sat, 50);
+    this.currentHue.set(hue);
     this.store.setTempCustomColor(hex);
 
     this.targetX.set(x + radius);
     this.targetY.set(y + radius);
-    this.cdr.markForCheck();
+  }
+
+  onWheelKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' ? 15 : -15;
+    const nextHue = (this.currentHue() + delta + 360) % 360;
+    this.currentHue.set(nextHue);
+    this.store.setTempCustomColor(hslToHex(nextHue, 100, 50));
   }
 
   // Handle outside events
@@ -256,23 +281,25 @@ export class AddAssetModalComponent {
   confirmCreate() {
     if (this.store.addModalType().startsWith('flow')) {
       const parentCategory = this.store.addModalType() === 'flow-savings' ? 'savings' : 'expense';
+      const selectedCat = this.flowCategory();
       const finalType =
-        this.flowCategory === 'other' ? this.customFlowCategory || 'general' : this.flowCategory;
+        selectedCat === 'other' ? this.customFlowCategory() || 'general' : selectedCat;
       this.store.confirmAddFlow(
-        this.assetName,
-        this.assetAmount || 0,
+        this.assetName(),
+        this.assetAmount() || 0,
         finalType.toLowerCase(),
         parentCategory,
       );
     } else {
-      this.store.confirmAddAsset(this.assetName, this.assetAmount || 0);
+      this.store.confirmAddAsset(this.assetName(), this.assetAmount() || 0);
     }
   }
 
   selectFlowCategory(cat: string) {
-    this.flowCategory = cat;
+    this.flowCategory.set(cat);
     if (cat === 'other') {
-      setTimeout(() => this.otherInput()?.nativeElement?.focus(), 50);
+      if (this.otherFocusTimer) clearTimeout(this.otherFocusTimer);
+      this.otherFocusTimer = setTimeout(() => this.otherInput()?.nativeElement?.focus(), 50);
     }
   }
 

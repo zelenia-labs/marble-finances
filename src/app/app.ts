@@ -2,14 +2,14 @@ import { NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
-  OnDestroy,
   signal,
   untracked,
   viewChild,
-  computed,
 } from '@angular/core';
 import { ComparisonOverlayComponent } from './components/comparison-overlay/comparison-overlay.component';
 import { AppHeaderComponent } from './components/header/app-header.component';
@@ -54,11 +54,16 @@ import { SignedPercentPipe } from './pipes/signed-percent.pipe';
   templateUrl: './app.html',
   host: {
     '(window:keydown)': 'onKeyDown($event)',
+    '(window:mousemove)': 'onMouseMove($event)',
+    '(window:mouseup)': 'onMouseUp()',
+    '(document:click)': 'onDocumentClick()',
+    '(document:keydown.escape)': 'onDocumentClick()',
   },
 })
-export class App implements OnDestroy {
+export class App {
   store = inject(FinanceStore);
   tooltipService = inject(TooltipService);
+  private destroyRef = inject(DestroyRef);
 
   readonly mainArea = viewChild.required<ElementRef<HTMLElement>>('mainArea');
 
@@ -104,8 +109,23 @@ export class App implements OnDestroy {
     };
   });
 
+  calendarGroups = computed(() =>
+    this.store.monthsByYear().map((group) => ({
+      year: group.year,
+      ytd: group.ytd,
+      items: group.items.map((item) => ({
+        ...item,
+        column: this.getMonthColumn(item.month.date),
+      })),
+      missingMonths: this.getMissingMonthIndices(group).map((idx) => ({
+        idx,
+        name: this.getMonthNameFromIndex(idx),
+      })),
+    })),
+  );
+
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const compare = this.store.compareState();
       if (compare) {
         // Find the index of the base month
@@ -114,7 +134,8 @@ export class App implements OnDestroy {
 
         if (idx !== -1) {
           // Delay to ensure the overlay is rendered and measured
-          setTimeout(() => {
+          let ribbonTimer: ReturnType<typeof setTimeout> | null = null;
+          const measureTimer = setTimeout(() => {
             const target = document.getElementById('month-board-' + idx);
             const overlay = document.querySelector('app-comparison-overlay') as HTMLElement;
 
@@ -140,17 +161,10 @@ export class App implements OnDestroy {
               this.scale.set(comparisonScale);
 
               // Recalculate Pan
-              let offsetL = 0;
-              let offsetT = 0;
-              let el: HTMLElement | null = target;
               const wrapper = this.mainArea().nativeElement.querySelector(
                 '#canvas-wrapper',
-              ) as HTMLElement;
-              while (el && el !== wrapper) {
-                offsetL += el.offsetLeft;
-                offsetT += el.offsetTop;
-                el = el.offsetParent as HTMLElement;
-              }
+              ) as HTMLElement | null;
+              const { offsetL, offsetT } = this.getBoardOffset(target, wrapper);
 
               const protrudingHeight = 80;
               const totalRenderHeight = bHeight + protrudingHeight;
@@ -164,19 +178,23 @@ export class App implements OnDestroy {
               this.panY.set(centerY);
               this.updateTransform();
 
-              setTimeout(() => {
+              ribbonTimer = setTimeout(() => {
                 this.isAnimatingPan.set(false);
                 this.store.setCompareRibbonVisible(true);
               }, 800);
             }
           }, 60);
+          onCleanup(() => {
+            clearTimeout(measureTimer);
+            if (ribbonTimer) clearTimeout(ribbonTimer);
+          });
         }
       }
     });
 
     // Handle re-centering when comparison is dismissed
     let lastBaseId: string | null = null;
-    effect(() => {
+    effect((onCleanup) => {
       const compare = this.store.compareState();
       if (compare) {
         lastBaseId = compare.baseMonthId;
@@ -184,13 +202,14 @@ export class App implements OnDestroy {
         const months = untracked(() => this.store.months());
         const idx = months.findIndex((m) => m.id === lastBaseId);
         if (idx !== -1) {
-          setTimeout(() => {
+          const timer = setTimeout(() => {
             const target = document.getElementById('month-board-' + idx);
             if (target) {
               const board = target.querySelector('app-month-board > section') as HTMLElement;
               this.centerOnBoard(board || target);
             }
           }, 10);
+          onCleanup(() => clearTimeout(timer));
         }
         lastBaseId = null;
       }
@@ -198,28 +217,29 @@ export class App implements OnDestroy {
 
     // Unified stealth-framing on first load of data
     let initialFramingDone = false;
-    effect(() => {
+    effect((onCleanup) => {
       const months = this.store.months();
       if (months.length > 0 && !initialFramingDone) {
         initialFramingDone = true;
         // Extended delay to ensure the board layout and offsets have fully stabilized
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           this.jumpToLatestMonth(false);
         }, 850);
+        onCleanup(() => clearTimeout(timer));
       } else if (months.length === 0) {
         initialFramingDone = false;
         this.isCanvasReady.set(false);
       }
     });
 
-    // Native 60fps listeners (no zone-wrapping needed in Zoneless)
-    window.addEventListener('mousemove', (e: MouseEvent) => this.onMouseMove(e));
-    window.addEventListener('mouseup', () => this.onMouseUp());
-    window.addEventListener('resize', () => this.onResize());
-    
     // Sync the tooltip popover reference to the service whenever it's available
     effect(() => {
       this.tooltipService.setPopoverRef(this.tooltipPopover() ?? null);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.zoomTimeout) clearTimeout(this.zoomTimeout);
+      if (this.panTimeout) clearTimeout(this.panTimeout);
     });
   }
 
@@ -234,16 +254,37 @@ export class App implements OnDestroy {
   isOverflowOpen = signal<boolean>(false);
 
   private zoomTimeout: ReturnType<typeof setTimeout> | null = null;
+  private panTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private startX = 0;
   private startY = 0;
 
   readonly tooltipPopover = viewChild<ElementRef<HTMLElement>>('tooltipPopover');
 
-  ngOnDestroy() {
-    window.removeEventListener('mousemove', (e: MouseEvent) => this.onMouseMove(e));
-    window.removeEventListener('mouseup', () => this.onMouseUp());
-    window.removeEventListener('resize', () => this.onResize());
+  private schedulePanAnimationEnd(delayMs = 550) {
+    if (this.panTimeout) {
+      clearTimeout(this.panTimeout);
+    }
+    this.isAnimatingPan.set(true);
+    this.panTimeout = setTimeout(() => {
+      this.isAnimatingPan.set(false);
+      this.panTimeout = null;
+    }, delayMs);
+  }
+
+  private getBoardOffset(
+    board: HTMLElement,
+    wrapper: HTMLElement | null,
+  ): { offsetL: number; offsetT: number } {
+    let offsetL = 0;
+    let offsetT = 0;
+    let el: HTMLElement | null = board;
+    while (el && el !== wrapper) {
+      offsetL += el.offsetLeft;
+      offsetT += el.offsetTop;
+      el = el.offsetParent as HTMLElement | null;
+    }
+    return { offsetL, offsetT };
   }
 
   private updateTransform() {
@@ -327,8 +368,8 @@ export class App implements OnDestroy {
   }
 
   onKeyDown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement;
-    if (target.tagName === 'INPUT' || target.hasAttribute('contenteditable')) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable]')) return;
 
     if (e.shiftKey) {
       if (e.key === '!') this.zoomToFitAll();
@@ -355,11 +396,10 @@ export class App implements OnDestroy {
     const targetPanX = (screenW - width * newScale) / 2;
     const targetPanY = (screenH - height * newScale) / 2;
 
-    this.isAnimatingPan.set(true);
     this.panX.set(targetPanX);
     this.panY.set(targetPanY);
     this.updateTransform();
-    setTimeout(() => this.isAnimatingPan.set(false), 550);
+    this.schedulePanAnimationEnd(550);
   }
 
   jumpToLatestMonth(animate = true) {
@@ -409,16 +449,8 @@ export class App implements OnDestroy {
         : 0.42;
     const startScale = targetScale ?? Math.min(Math.max(fitScale, 0.28), 0.52);
 
-    let offsetL = 0;
-    let offsetT = 0;
-    let el: HTMLElement | null = board;
-    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement;
-
-    while (el && el !== wrapper) {
-      offsetL += el.offsetLeft;
-      offsetT += el.offsetTop;
-      el = el.offsetParent as HTMLElement;
-    }
+    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement | null;
+    const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
 
     const { targetPanX, targetPanY } = calculateCenteringCoordinates(
       viewW,
@@ -432,10 +464,9 @@ export class App implements OnDestroy {
 
     this.scale.set(startScale);
     if (animate) {
-      this.isAnimatingPan.set(true);
       this.panX.set(targetPanX);
       this.panY.set(targetPanY);
-      setTimeout(() => this.isAnimatingPan.set(false), 550);
+      this.schedulePanAnimationEnd(550);
     } else {
       this.isAnimatingPan.set(false);
       this.panX.set(targetPanX);
@@ -456,25 +487,17 @@ export class App implements OnDestroy {
     const viewW = viewport.clientWidth;
     const focusScale = 0.78;
 
-    let offsetL = 0;
-    let offsetT = 0;
-    let el: HTMLElement | null = board;
-    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement;
-    while (el && el !== wrapper) {
-      offsetL += el.offsetLeft;
-      offsetT += el.offsetTop;
-      el = el.offsetParent as HTMLElement;
-    }
+    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement | null;
+    const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
 
     const targetPanX = Math.round(viewW * 0.14 - offsetL * focusScale);
     const targetPanY = Math.round(96 - offsetT * focusScale);
 
     this.scale.set(focusScale);
-    this.isAnimatingPan.set(true);
     this.panX.set(targetPanX);
     this.panY.set(targetPanY);
     this.updateTransform();
-    setTimeout(() => this.isAnimatingPan.set(false), 550);
+    this.schedulePanAnimationEnd(550);
   }
 
   onMouseDown(e: MouseEvent) {
@@ -537,16 +560,11 @@ export class App implements OnDestroy {
     this.updateTransform();
     
     // Smooth, performance-focused transition (matching wait duration with CSS class)
-    this.isAnimatingPan.set(true); 
-    setTimeout(() => this.isAnimatingPan.set(false), 510);
+    this.schedulePanAnimationEnd(510);
   }
 
   private onMouseUp() {
     if (this.isPanningCanvas()) this.isPanningCanvas.set(false);
-  }
-
-  private onResize() {
-    // Handle screen resize, centering might need adjustment but usually stays relative
   }
 
   onDocumentClick() {
@@ -712,7 +730,7 @@ export class App implements OnDestroy {
     this.store.duplicateMonth(sourceIdx, dateStr);
 
     setTimeout(() => {
-      const boards = document.querySelectorAll('app-month-board > div');
+      const boards = document.querySelectorAll('app-month-board > section');
       const newIdx = this.store.months().findIndex((m) => m.date === dateStr);
       const targetBoard = boards[newIdx] as HTMLElement;
       if (targetBoard) this.centerOnBoard(targetBoard);

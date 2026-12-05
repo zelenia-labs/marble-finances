@@ -73,3 +73,24 @@ export function formatRatioPercentage(value: number | null | undefined): string 
   const rounded = Math.round(value);
   return `${Object.is(rounded, -0) ? 0 : rounded}%`;
 }
+
+/**
+ * Parses a human-entered currency string (e.g. "$25K", "1.5M", "1,200") into marble units.
+ * Returns null if the input cannot be parsed or the multiplier is invalid.
+ */
+export function parseCurrencyInputToMarbles(rawText: string, multiplier: number): number | null {
+  if (!Number.isFinite(multiplier) || multiplier <= 0) {
+    return null;
+  }
+  const normalized = rawText.trim().toUpperCase();
+  let numericValue = parseFloat(normalized.replace(/[^0-9.]/g, ''));
+  if (Number.isNaN(numericValue)) {
+    return null;
+  }
+  if (normalized.includes('K')) {
+    numericValue *= 1000;
+  } else if (normalized.includes('M')) {
+    numericValue *= 1000000;
+  }
+  return numericValue / multiplier;
+}

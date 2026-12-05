@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { FinanceStore } from '../../store/finance.store';
@@ -86,7 +87,7 @@ export class CompareSelectModalComponent {
   constructor() {
     effect(() => {
       if (this.store.isCompareModalOpen()) {
-        const months = this.store.months();
+        const months = untracked(() => this.store.months());
         if (months.length > 0) {
           const lastMonthId = months[months.length - 1].id;
           this.baseId.set(lastMonthId);
@@ -100,10 +101,6 @@ export class CompareSelectModalComponent {
         }
       }
     });
-  }
-
-  filteredTargets() {
-    return this.store.months().filter((m) => m.id !== this.baseId());
   }
 
   setBaseId(e: Event) {

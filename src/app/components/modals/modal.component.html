@@ -7,7 +7,9 @@
   [attr.inert]="!isOpen() ? '' : null"
   role="dialog"
   aria-modal="true"
-  [attr.aria-labelledby]="titleId()"
+  [attr.aria-labelledby]="titleId"
+  (click)="onBackdropClick($event)"
+  (keydown.escape)="$event.stopPropagation(); onEscape()"
 >
   <!-- Modal Container -->
   <div
@@ -27,7 +29,7 @@
       class="btn-dismiss absolute top-8 right-8 interactive-element"
       [attr.aria-label]="'Close ' + title()"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
         <path
           d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"
         />
@@ -35,7 +37,7 @@
     </button>
 
     @if (title()) {
-      <h2 [id]="titleId()" class="text-2xl font-black text-slate mb-3">
+      <h2 [id]="titleId" class="text-2xl font-black text-slate mb-3">
         {{ title() }}
       </h2>
     }
@@ -63,7 +65,6 @@
             [class.shadow-sm]="btn.type !== 'secondary' && btn.type !== 'ghost'"
             [class.bg-slate]="btn.type === 'primary' || btn.type === 'slate' || !btn.type"
             [class.text-white]="btn.type === 'primary' || btn.type === 'slate' || !btn.type || btn.type === 'danger'"
-            [style.color]="(btn.type === 'primary' || btn.type === 'slate' || !btn.type || btn.type === 'danger') ? 'white' : ''"
             [class.hover:bg-black]="(btn.type === 'primary' || btn.type === 'slate' || !btn.type) && !btn.disabled"
 
             [class.text-gray-600]="btn.type === 'secondary' || btn.type === 'ghost'"

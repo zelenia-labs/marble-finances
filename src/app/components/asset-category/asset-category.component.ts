@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { AssetCategory, FinanceStore, formatHumanUSD } from '../../store/finance.store';
+import { parseCurrencyInputToMarbles } from '../../utils/financial-format.util';
 import { CANVAS_SCALE } from '../../utils/canvas-scale.token';
 import { MarbleStackComponent } from '../marble-stack/marble-stack.component';
 
@@ -45,8 +46,8 @@ export class AssetCategoryComponent {
 
   connectedLists = computed(() => {
     // Collect all sub-product list IDs across the whole asset board for this month
-    return this.store
-      .months()[this.monthIndex()].assetCategories.map((_, i) => `sublist-${this.monthIndex()}-${i}`);
+    const categories = this.store.months()[this.monthIndex()]?.assetCategories ?? [];
+    return categories.map((_, i) => `sublist-${this.monthIndex()}-${i}`);
   });
 
   onDrop(event: CdkDragDrop<number>) {
@@ -61,18 +62,8 @@ export class AssetCategoryComponent {
 
   updateAmountFromInput(event: Event, subIndex: number, originalValue: number) {
     const el = event.target as HTMLElement;
-    const rawText = el.innerText.trim().toUpperCase();
-
-    // Extract base numeric part (remove everything except numbers and dots)
-    let numericValue = parseFloat(rawText.replace(/[^0-9.]/g, ''));
-    if (isNaN(numericValue)) return;
-
-    // Apply humanized multipliers if detected
-    if (rawText.includes('K')) numericValue *= 1000;
-    else if (rawText.includes('M')) numericValue *= 1000000;
-
-    // Convert back to marble units
-    const newMarbleVal = numericValue / this.store.marbleMultiplier();
+    const newMarbleVal = parseCurrencyInputToMarbles(el.innerText, this.store.marbleMultiplier());
+    if (newMarbleVal === null) return;
 
     if (newMarbleVal === originalValue) {
       // Refresh formatted text if pure value didn't change (resolves raw typing artifacts)
@@ -153,21 +144,13 @@ export class AssetCategoryComponent {
       type: actionType as 'assetLabel' | 'categoryLabel',
       monthIdx: this.monthIndex(),
       idx: this.index(),
-      subIdx: subIndex || undefined,
+      subIdx: subIndex ?? undefined,
       value: newValue,
       targetId,
       parentId,
     };
 
-    // Check if it's a prior month to determine if we should stage or apply immediately
-    const isPriorMonth = action.monthIdx < this.store.months().length - 1;
-    if (isPriorMonth && !this.store.autoApplyForward()) {
-      // Hard gate for prior months: show modal first, preserve current UI value
-      this.store.promptForwardUpdate(action);
-    } else {
-      // Current/future month or auto-apply: apply immediately
-      this.store.promptForwardUpdate(action);
-    }
+    this.store.promptForwardUpdate(action);
   }
 
   updateNote(event: Event, subIndex: number, originalValue: string | null | undefined) {
@@ -188,13 +171,7 @@ export class AssetCategoryComponent {
         this.store.months()[this.monthIndex()].assetCategories[this.index()].assets[subIndex].id,
     };
 
-    // Strict Protocol Check
-    const isPriorMonth = action.monthIdx < this.store.months().length - 1;
-    if (isPriorMonth && !this.store.autoApplyForward()) {
-      this.store.promptForwardUpdate(action);
-    } else {
-      this.store.promptForwardUpdate(action);
-    }
+    this.store.promptForwardUpdate(action);
   }
 
   addNote(subIndex: number) {

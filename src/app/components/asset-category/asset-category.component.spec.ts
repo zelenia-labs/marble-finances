@@ -136,4 +136,21 @@ describe('AssetCategoryComponent — Regression Tests', () => {
 
     expect(() => fixture.destroy()).not.toThrow();
   });
+
+  it('should preserve subIdx: 0 when renaming the first sub-asset', () => {
+    const fakeTarget = { innerText: 'High-Yield Checking' } as HTMLElement;
+    fixture.componentInstance.updateTitle({ target: fakeTarget } as unknown as Event, 0, 'Checking');
+
+    expect(mockStore.promptForwardUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'assetLabel',
+        monthIdx: 0,
+        idx: 0,
+        subIdx: 0,
+        value: 'High-Yield Checking',
+        targetId: 'asset_1',
+        parentId: 'cat_1',
+      }),
+    );
+  });
 });

@@ -209,100 +209,61 @@ export class PortfolioChartsModalComponent {
   private static readonly COLOR_BORDER_CARD = '#F3F4F6'; // --color-border-card
   private static readonly COLOR_POSITIVE = '#10B981'; // --color-positive
   private static readonly COLOR_NEGATIVE = '#F43F5E'; // --color-negative
-  private static readonly COLOR_ACCENT = '#3B82F6'; // --color-accent
+  private static readonly COLOR_ACCENT = '#1D4ED8'; // --color-accent
 
   charts = viewChildren(BaseChartDirective);
 
-  public stackedOptions: ChartOptions<'line'> = {
-    responsive: true,
-    maintainAspectRatio: false,
-    events: [], // Disable internal interactions to allow custom manual tooltip anchoring
-    layout: {
-      padding: { bottom: 0, left: 0, right: 0, top: 0 }
-    },
-    plugins: {
-      tooltip: {
-        enabled: false,
-        external: (context: { chart: Chart; tooltip: TooltipModel<'line'> }) => this.handleExternalTooltip(context),
-        position: 'anchorTop',
-        mode: 'index',
-        intersect: false,
-      },
-      legend: { display: false }
-    },
-    scales: {
-      x: {
-        display: false,
-        grid: { display: false }
-      },
-      y: {
-        stacked: true,
-        grid: { color: PortfolioChartsModalComponent.COLOR_BORDER_CARD },
-        ticks: { color: '#94A3B8', font: { weight: 'bold' } }
-      }
-    },
-    elements: {
-      line: { tension: 0.4, borderWidth: 2 },
-      point: {
-        radius: 0,
-        borderWidth: 2,
-        hoverRadius: 6,
-        hoverBorderWidth: 0,
-        hoverBackgroundColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string,
-        hoverBorderColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string
-      }
-    },
-    interaction: {
-      mode: 'index',
-      axis: 'x',
-      intersect: false,
-    },
-  };
+  public stackedOptions: ChartOptions<'line'> = this.createChartOptions(true);
+  public lineOptions: ChartOptions<'line'> = this.createChartOptions(false);
 
-  public lineOptions: ChartOptions<'line'> = {
-    responsive: true,
-    maintainAspectRatio: false,
-    events: [],
-    layout: {
-      padding: { bottom: 0, left: 0, right: 0, top: 0 }
-    },
-    plugins: {
-      tooltip: {
-        enabled: false,
-        external: (context: { chart: Chart; tooltip: TooltipModel<'line'> }) => this.handleExternalTooltip(context),
-        position: 'anchorTop',
+  private createChartOptions(stacked: boolean): ChartOptions<'line'> {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      events: [], // Disable internal interactions to allow custom manual tooltip anchoring
+      layout: {
+        padding: { bottom: 0, left: 0, right: 0, top: 0 },
+      },
+      plugins: {
+        tooltip: {
+          enabled: false,
+          external: (context: { chart: Chart; tooltip: TooltipModel<'line'> }) =>
+            this.handleExternalTooltip(context),
+          position: 'anchorTop',
+          mode: 'index',
+          intersect: false,
+        },
+        legend: { display: false },
+      },
+      scales: {
+        x: {
+          display: false,
+          grid: { display: false },
+        },
+        y: {
+          ...(stacked ? { stacked: true } : {}),
+          grid: { color: PortfolioChartsModalComponent.COLOR_BORDER_CARD },
+          ticks: { color: '#94A3B8', font: { weight: 'bold' } },
+        },
+      },
+      elements: {
+        line: { tension: 0.4, borderWidth: 2 },
+        point: {
+          radius: 0,
+          borderWidth: 2,
+          hoverRadius: 6,
+          hoverBorderWidth: 0,
+          hoverBackgroundColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string,
+          hoverBorderColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string,
+        },
+      },
+      interaction: {
         mode: 'index',
+        axis: 'x',
         intersect: false,
       },
-      legend: { display: false }
-    },
-    scales: {
-      x: {
-        display: false,
-        grid: { display: false }
-      },
-      y: {
-        grid: { color: PortfolioChartsModalComponent.COLOR_BORDER_CARD },
-        ticks: { color: '#94A3B8', font: { weight: 'bold' } }
-      }
-    },
-    elements: {
-      line: { tension: 0.4, borderWidth: 2 },
-      point: {
-        radius: 0,
-        borderWidth: 2,
-        hoverRadius: 6,
-        hoverBorderWidth: 0,
-        hoverBackgroundColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string,
-        hoverBorderColor: (ctx: ScriptableContext<'line'>) => ctx.dataset.borderColor as string
-      }
-    },
-    interaction: {
-      mode: 'index',
-      axis: 'x',
-      intersect: false,
-    },
-  };
+    };
+  }
 
   historicalTimelineLabels = computed<TimelineLabel[]>(() => {
     const months = this.store.months();
@@ -443,7 +404,7 @@ export class PortfolioChartsModalComponent {
 
   onScroll(event: Event) {
     const el = event.target as HTMLDivElement;
-    const width = window.innerWidth || el.clientWidth || 1;
+    const width = el.clientWidth || window.innerWidth || 1;
     const index = Math.round(el.scrollLeft / width);
     if (this.activeIndex() !== index) {
       this.activeIndex.set(index);
@@ -454,10 +415,11 @@ export class PortfolioChartsModalComponent {
 
   scrollTo(index: number) {
     const el = this.carouselContainer().nativeElement;
+    const width = el.clientWidth || window.innerWidth || 1;
     this.activeIndex.set(index);
     this.activeTooltip.set(null);
     this.focusedLabel.set('');
-    el.scrollTo({ left: index * window.innerWidth, behavior: 'smooth' });
+    el.scrollTo({ left: index * width, behavior: 'smooth' });
   }
 
   next() {

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -19,13 +20,21 @@ import { FinanceStore } from '../../store/finance.store';
 export class ActionItemsComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
+  private destroyRef = inject(DestroyRef);
   todoLabels = viewChildren<ElementRef<HTMLElement>>('todoLabel');
 
   menuItemId = signal<string | null>(null);
   menuOffsetX = signal(0);
+  private focusTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.focusTimer) clearTimeout(this.focusTimer);
+    });
+  }
 
   sortedActionItems = computed(() => {
-    const items = this.store.months()[this.monthIndex()].actionItems || [];
+    const items = this.store.months()[this.monthIndex()]?.actionItems ?? [];
     const incomplete = items.filter((i) => !i.completed);
     const completed = items.filter((i) => i.completed);
     return { incomplete, completed };
@@ -52,7 +61,8 @@ export class ActionItemsComponent {
 
   addAction() {
     this.store.addActionItem(this.monthIndex());
-    setTimeout(() => {
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.focusTimer = setTimeout(() => {
       const labels = this.todoLabels();
       if (labels.length > 0) {
         labels[labels.length - 1].nativeElement.focus();

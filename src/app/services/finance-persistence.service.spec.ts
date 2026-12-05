@@ -339,4 +339,17 @@ describe('FinancePersistenceService', () => {
       expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
     });
   });
+
+  describe('storage quota resilience', () => {
+    it('should not throw when localStorage or sessionStorage setItem throws QuotaExceededError', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      });
+
+      expect(() => service.saveMainState({ months: [] })).not.toThrow();
+      expect(() => service.saveChangelog([])).not.toThrow();
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+    });
+  });
 });

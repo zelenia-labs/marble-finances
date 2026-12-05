@@ -16,13 +16,21 @@ export class FinancePersistenceService {
 
   saveMainState(state: unknown): void {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+      try {
+        window.localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to persist main state to localStorage', e);
+      }
     }
   }
 
   saveChangelog(changelog: ChangelogEntry[]): void {
     if (typeof window !== 'undefined' && window.sessionStorage) {
-      window.sessionStorage.setItem(this.CHANGELOG_KEY, JSON.stringify(changelog));
+      try {
+        window.sessionStorage.setItem(this.CHANGELOG_KEY, JSON.stringify(changelog));
+      } catch (e) {
+        console.warn('Failed to persist changelog to sessionStorage', e);
+      }
     }
   }
 

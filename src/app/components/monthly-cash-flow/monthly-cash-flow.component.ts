@@ -3,6 +3,7 @@ import { Component, ChangeDetectionStrategy, DestroyRef, inject, computed, input
 import { FinanceStore, CashFlowItem, formatHumanUSD } from '../../store/finance.store';
 import { FinanceCalculatorService } from '../../services/finance-calculator.service';
 import { getColorProps } from '../../utils/color.util';
+import { parseCurrencyInputToMarbles } from '../../utils/financial-format.util';
 import { TooltipService } from '../../services/tooltip.service';
 import { MarbleStackComponent } from '../marble-stack/marble-stack.component';
 
@@ -40,7 +41,8 @@ export class MonthlyCashFlowComponent {
       string,
       { label: string; total: number; items: GroupedCashFlowItem[] }
     >();
-    this.monthRecord().flow.forEach((item, originalIndex) => {
+    const flow = this.monthRecord()?.flow ?? [];
+    flow.forEach((item, originalIndex) => {
       if (item.parentCategory !== 'expense') return;
 
       // IA RULE: Map Housing/Food/Groceries to 'fixed', renamed 'flex' to 'flexible'
@@ -71,7 +73,8 @@ export class MonthlyCashFlowComponent {
       string,
       { label: string; total: number; items: GroupedCashFlowItem[] }
     >();
-    this.monthRecord().flow.forEach((item, originalIndex) => {
+    const flow = this.monthRecord()?.flow ?? [];
+    flow.forEach((item, originalIndex) => {
       if (item.parentCategory !== 'savings') return;
       const type = item.type || 'general';
       if (!groupMap.has(type)) {
@@ -90,24 +93,20 @@ export class MonthlyCashFlowComponent {
   });
 
   combinedFlowTotal = computed(() =>
-    this.monthRecord()
-      .flow.filter((i) => i.parentCategory === 'expense')
+    (this.monthRecord()?.flow ?? [])
+      .filter((i) => i.parentCategory === 'expense')
       .reduce((t, i) => t + i.val, 0),
   );
 
   savingsTotal = computed(() =>
-    this.monthRecord()
-      .flow.filter((i) => i.parentCategory === 'savings')
+    (this.monthRecord()?.flow ?? [])
+      .filter((i) => i.parentCategory === 'savings')
       .reduce((t, i) => t + i.val, 0),
   );
 
   expenseSavingsRatio = computed(() =>
-    this.calculator.calculateExpenseSavingsRatio(this.monthRecord().flow),
+    this.calculator.calculateExpenseSavingsRatio(this.monthRecord()?.flow ?? []),
   );
-
-  getFullBlocks(val: number): number[] {
-    return Array(Math.floor(val)).fill(0);
-  }
 
   getColorPropsClass(color: string): string {
     return getColorProps(color, 'full').cls;
@@ -177,12 +176,7 @@ export class MonthlyCashFlowComponent {
       idx: 0,
     };
 
-    const isPriorMonth = action.monthIdx < this.store.months().length - 1;
-    if (isPriorMonth && !this.store.autoApplyForward()) {
-      this.store.promptForwardUpdate(action);
-    } else {
-      this.store.promptForwardUpdate(action);
-    }
+    this.store.promptForwardUpdate(action);
   }
 
   blurElement(event: Event) {
@@ -193,15 +187,8 @@ export class MonthlyCashFlowComponent {
 
   updateAmountFromInput(index: number, event: Event, originalValue: number) {
     const el = event.target as HTMLElement;
-    const rawText = el.innerText.trim().toUpperCase();
-
-    let numericValue = parseFloat(rawText.replace(/[^0-9.]/g, ''));
-    if (isNaN(numericValue)) return;
-
-    if (rawText.includes('K')) numericValue *= 1000;
-    else if (rawText.includes('M')) numericValue *= 1000000;
-
-    const newMarbleVal = numericValue / this.store.marbleMultiplier();
+    const newMarbleVal = parseCurrencyInputToMarbles(el.innerText, this.store.marbleMultiplier());
+    if (newMarbleVal === null) return;
 
     if (newMarbleVal === originalValue) {
       el.innerText = this.formatUSD(originalValue);
@@ -240,12 +227,7 @@ export class MonthlyCashFlowComponent {
       targetId: this.store.months()[this.monthIndex()].flow[index].id,
     };
 
-    const isPriorMonth = action.monthIdx < this.store.months().length - 1;
-    if (isPriorMonth && !this.store.autoApplyForward()) {
-      this.store.promptForwardUpdate(action);
-    } else {
-      this.store.promptForwardUpdate(action);
-    }
+    this.store.promptForwardUpdate(action);
   }
 
   promptDeleteFlow(index: number) {

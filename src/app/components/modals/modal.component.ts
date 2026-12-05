@@ -3,8 +3,9 @@ import {
   ChangeDetectionStrategy,
   input,
   output,
-  computed,
 } from '@angular/core';
+
+let nextModalId = 0;
 
 export interface ModalButton {
   label: string;
@@ -32,7 +33,13 @@ export class ModalComponent {
   dismiss = output<void>();
 
   // Unique ID for ARIA labeling
-  titleId = computed(() => `modal-title-${Math.random().toString(36).substring(2, 9)}`);
+  readonly titleId = `modal-title-${++nextModalId}`;
+
+  onBackdropClick(event: MouseEvent) {
+    if (this.isOpen() && event.target === event.currentTarget) {
+      this.dismiss.emit();
+    }
+  }
 
   onEscape() {
     if (this.isOpen()) {
