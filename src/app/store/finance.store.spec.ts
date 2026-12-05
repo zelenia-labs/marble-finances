@@ -4,8 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
 
 describe('FinanceStore: Changelog & Undo Functionality', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let store: any;
+    let store: InstanceType<typeof FinanceStore>;
 
   beforeEach(async () => {
     const mockPersistence = {

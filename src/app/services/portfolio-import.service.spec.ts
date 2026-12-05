@@ -111,4 +111,16 @@ describe('PortfolioImportService', () => {
     expect(badSchema.errors[0].field).toBe('months[0].flow[0].parentCategory');
     expect(badSchema.errors[0].suggestion).toContain('"expense" or "savings"');
   });
+
+  it('should handle UTF-8 BOM, CRLF line endings, and reject negative amounts', () => {
+    const crlfWithBom = '\uFEFFmonth,section,category,item,amount,note,type\r\nJanuary 2026,asset,Cash,Checking,10,,\r\n';
+    const valid = service.validateAndParseCsv(crlfWithBom);
+    expect(valid.valid).toBe(true);
+    expect(valid.portfolio?.months[0].date).toBe('January 2026');
+
+    const negativeCsv = 'month,section,category,item,amount,note,type\nJanuary 2026,asset,Cash,Checking,-5,,';
+    const invalid = service.validateAndParseCsv(negativeCsv);
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.some((e) => e.field === 'amount')).toBe(true);
+  });
 });

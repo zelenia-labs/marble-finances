@@ -122,4 +122,35 @@ describe('FinanceCalculatorService', () => {
     expect(chart.compositionDatasets[1].fill).toBe('-1');
     expect(chart.compositionDatasets[2].data).toEqual([0, 30]);
   });
+
+  it('should reset YTD baseline across year boundaries and handle negative MTM/YTD drops', () => {
+    const multiYear: MonthRecord[] = [
+      { ...sampleMonths[0], id: 'dec_2025', date: 'December 2025' },
+      {
+        ...sampleMonths[0],
+        id: 'jan_2026',
+        date: 'January 2026',
+        assetCategories: [
+          { id: 'cat_cash', label: 'Cash', color: 'bg-unknown-color', assets: [{ id: 'a1', label: 'Checking', val: 80 }] },
+        ],
+      },
+      {
+        ...sampleMonths[0],
+        id: 'feb_2026',
+        date: 'February 2026',
+        assetCategories: [
+          { id: 'cat_cash', label: 'Cash', color: 'bg-unknown-color', assets: [{ id: 'a1', label: 'Checking', val: 60 }] },
+        ],
+      },
+    ];
+
+    const stats = service.calculateMonthStats(multiYear);
+    expect(stats.get('jan_2026')!.mtm).toBeCloseTo(-20, 2);
+    expect(stats.get('jan_2026')!.ytd).toBe(0);
+    expect(stats.get('feb_2026')!.mtm).toBeCloseTo(-25, 2);
+    expect(stats.get('feb_2026')!.ytd).toBeCloseTo(-25, 2);
+
+    const chart = service.formatChartData(multiYear);
+    expect(chart.compositionDatasets[0].backgroundColor).toBe('#A0AAB2');
+  });
 });
