@@ -73,10 +73,27 @@ test.describe('Month Management & Asset Creation', () => {
     const portfolio = new PortfolioPage(page);
     await expect(portfolio.firstMonthBoard()).toBeVisible();
 
+    const timelineBtn = page.getByRole('button', { name: 'Timeline' });
+    await timelineBtn.click();
+
+    const timelineNav = page.getByRole('navigation', { name: 'Portfolio Timeline' });
+    await expect(timelineNav).toHaveAttribute('aria-hidden', 'false');
+
+    const firstYearGroup = timelineNav.locator('> ul > li').first();
+    const firstYearToggle = firstYearGroup.locator('> button');
+    if ((await firstYearToggle.getAttribute('aria-expanded')) === 'false') {
+      await firstYearToggle.click();
+    }
+
+    await firstYearGroup.locator('ul button').first().click();
+    await timelineBtn.click();
+    await expect(timelineNav).toHaveAttribute('aria-hidden', 'true');
+
     const firstBoard = portfolio.firstMonthBoard();
     const firstPill = firstBoard.locator('app-asset-category [role="button"]').first();
-    await firstPill.click({ force: true });
-    await firstBoard.getByRole('button', { name: 'Delete', exact: true }).first().click({ force: true });
+    await expect(firstPill).toBeInViewport();
+    await firstPill.click();
+    await firstBoard.getByRole('button', { name: 'Delete', exact: true }).first().click();
 
     const deleteDialog = page.getByRole('dialog', { name: /Delete/i });
     await expect(deleteDialog).toBeVisible();
