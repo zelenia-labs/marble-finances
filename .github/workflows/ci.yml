@@ -46,7 +46,7 @@ jobs:
 
   e2e:
     name: Playwright E2E
-    if: "${{ github.event_name == 'workflow_dispatch' }}"
+    if: "${{ !startsWith(github.head_ref, 'release-please') }}"
     needs: quality
     runs-on: ubuntu-24.04
     steps:
