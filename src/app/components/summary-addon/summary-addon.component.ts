@@ -1,10 +1,12 @@
 import { Component, ChangeDetectionStrategy, inject, computed, input } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { FinanceStore, sumAssets, formatHumanUSD } from '../../store/finance.store';
+import { FinanceStore, formatHumanUSD } from '../../store/finance.store';
+import { FinanceCalculatorService } from '../../services/finance-calculator.service';
+import { formatExactUSD, formatSignedPercentage } from '../../utils/financial-format.util';
+import { SignedPercentPipe } from '../../pipes/signed-percent.pipe';
 
 @Component({
   selector: 'app-summary-addon',
-  imports: [DecimalPipe],
+  imports: [SignedPercentPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './summary-addon.component.html',
 })
@@ -13,54 +15,32 @@ export class SummaryAddonComponent {
   liquidNetWorth = input<number>(0);
   mtm = input<number>(0);
   store = inject(FinanceStore);
+  private calculator = inject(FinanceCalculatorService);
 
-  monthRecord = computed(() => this.store.months()[this.monthIndex()]);
-  todayTotal = computed(() => sumAssets(this.monthRecord().assetCategories));
+  private breakdown = computed(() =>
+    this.calculator.calculateSummaryBreakdown(this.store.months(), this.monthIndex()),
+  );
 
-  previousTotal = computed(() => {
-    const idx = this.monthIndex();
-    if (idx === 0) return null;
-    return sumAssets(this.store.months()[idx - 1].assetCategories);
-  });
-
-  startOfYearTotal = computed(() => {
-    const months = this.store.months();
-    if (months.length === 0) return null;
-    const year = this.monthRecord().date.split(' ').pop();
-    const earliestThisYear = months.find((m) => m.date.endsWith(year!));
-    if (!earliestThisYear) return null;
-    return sumAssets(earliestThisYear.assetCategories);
-  });
-
-  todayVsPrevious = computed(() => {
-    const p = this.previousTotal();
-    if (!p || p === 0) return null;
-    return ((this.todayTotal() - p) / p) * 100;
-  });
-
-  todayVsStartOfYear = computed(() => {
-    const s = this.startOfYearTotal();
-    if (!s || s === 0) return null;
-    return ((this.todayTotal() - s) / s) * 100;
-  });
-
-  previousVsStartOfYear = computed(() => {
-    const p = this.previousTotal();
-    const s = this.startOfYearTotal();
-    if (!p || !s || s === 0) return null;
-    return ((p - s) / s) * 100;
-  });
+  todayTotal = computed(() => this.breakdown().today);
+  previousTotal = computed(() => this.breakdown().previous);
+  startOfYearTotal = computed(() => this.breakdown().startOfYear);
+  todayVsPrevious = computed(() => this.breakdown().todayVsPrevious);
+  todayVsStartOfYear = computed(() => this.breakdown().todayVsStartOfYear);
+  previousVsStartOfYear = computed(() => this.breakdown().previousVsStartOfYear);
 
   /** Format a number as a display value interpreting blocks against the multiplier */
   fmt(blocks: number): string {
     return formatHumanUSD(blocks, this.store.marbleMultiplier());
   }
 
+  /** Format exact USD value for Liquid Net Worth */
+  fmtExact(blocks: number): string {
+    return formatExactUSD(blocks, this.store.marbleMultiplier());
+  }
+
   /** Format a percentage with sign */
   fmtPct(val: number | null): string {
-    if (val === null) return '—';
-    const sign = val >= 0 ? '+' : '';
-    return `${sign}${val.toFixed(2)}%`;
+    return formatSignedPercentage(val);
   }
 
   /** True if pct is positive */

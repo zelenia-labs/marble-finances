@@ -14,7 +14,9 @@
     "prepare": "husky",
     "lint": "ng lint",
     "test:ci": "ng test --watch=false",
-    "test:e2e": "playwright test"
+    "test:coverage": "ng test --watch=false --coverage --coverage-reporters=text --coverage-reporters=html --coverage-reporters=json-summary",
+    "test:e2e": "playwright test",
+    "verify": "pnpm run lint && pnpm run test:ci && pnpm run build && pnpm run test:e2e"
   },
   "private": true,
   "dependencies": {
@@ -39,12 +41,14 @@
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.3.2",
+    "@axe-core/playwright": "4.14.1",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.60.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
     "husky": "9.1.7",

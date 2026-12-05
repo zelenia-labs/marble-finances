@@ -1,0 +1,8 @@
+# Require human review whenever tests, CI guardrails, or agent rules are modified.
+# Replace @zelenia-labs/maintainers with the exact GitHub team or @username(s) if needed.
+
+**/*.spec.ts @zelenia-labs/maintainers
+/e2e/** @zelenia-labs/maintainers
+/src/testing/** @zelenia-labs/maintainers
+/.github/workflows/** @zelenia-labs/maintainers
+/AGENTS.md @zelenia-labs/maintainers

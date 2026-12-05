@@ -44,27 +44,27 @@
 
           <div class="flex items-center gap-4 px-5 py-2">
             <div class="flex items-baseline gap-1.5 whitespace-nowrap">
-              <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-600">Total</span>
+              <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-700">Total</span>
               <span class="text-[13px] font-black tracking-tight text-slate tabular-nums">{{ summary.totalFormatted }}</span>
             </div>
 
             <div class="hidden lg:flex items-baseline gap-1.5 whitespace-nowrap">
-              <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-600">Liquid</span>
+              <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-700">Liquid</span>
               <span class="text-[13px] font-black tracking-tight text-slate tabular-nums">{{ summary.liquidFormatted }}</span>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
               <span
                 class="text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums"
-                [class]="summary.mtm >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                [class]="summary.mtm >= 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'"
               >
-                MTM {{ summary.mtm >= 0 ? '+' : '' }}{{ summary.mtm | number: '1.1-1' }}%
+                MTM {{ summary.mtm | signedPercent }}
               </span>
               <span
                 class="text-[11px] font-black px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums"
-                [class]="summary.ytd >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                [class]="summary.ytd >= 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'"
               >
-                YTD {{ summary.ytd >= 0 ? '+' : '' }}{{ summary.ytd | number: '1.1-1' }}%
+                YTD {{ summary.ytd | signedPercent }}
               </span>
             </div>
           </div>
@@ -180,7 +180,7 @@
       <img ngSrc="favicon.png" alt="Marble Finances" width="80" height="80" />
       <div class="text-center">
         <h2 class="text-2xl font-black text-slate mb-1">Welcome to Marble Finances</h2>
-        <p class="text-sm text-slate/60 font-medium">
+        <p class="text-sm text-gray-600 font-medium">
           Start a new portfolio or load an existing backup
         </p>
       </div>
@@ -197,7 +197,7 @@
           </svg>
           <div class="text-center">
             <div class="font-black text-base tracking-tight">New Portfolio</div>
-            <div class="text-xs text-slate/50 mt-0.5 font-medium">Start fresh</div>
+            <div class="text-xs text-gray-600 mt-0.5 font-medium">Start fresh</div>
           </div>
         </button>
 
@@ -265,7 +265,7 @@
                         ? 'bg-emerald-100 text-emerald-800'
                         : 'bg-rose-100 text-rose-800'
                     ">
-                {{ group.ytd >= 0 ? '+' : '' }}{{ group.ytd | number: '1.2-2' }}%
+                {{ group.ytd | signedPercent }}
               </span>
             </div>
             }
@@ -308,7 +308,7 @@
               getMonthNameFromIndex(mIdx) || 'Unknown'
               }}</span>
             <span
-              class="text-4xl font-black text-slate-400 tracking-[0.2em] leading-none select-none ml-[0.2em] uppercase">{{
+              class="text-4xl font-black text-slate-600 tracking-[0.2em] leading-none select-none ml-[0.2em] uppercase">{{
               group.year }}</span>
           </div>
         </div>

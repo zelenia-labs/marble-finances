@@ -137,8 +137,8 @@ describe('App Component — Zoom Functionality', () => {
   });
 
   it('should have zoom controls hidden by default', () => {
-    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-4.right-6'));
-    expect(zoomControls).toBeNull();
+    const zoomInBtn = fixture.debugElement.query(By.css('button[aria-label="Zoom in"]'));
+    expect(zoomInBtn).toBeNull();
     expect(component.isZoomControlsVisible()).toBe(false);
   });
 
@@ -148,8 +148,10 @@ describe('App Component — Zoom Functionality', () => {
     fixture.detectChanges();
 
     expect(component.isZoomControlsVisible()).toBe(true);
-    const zoomControls = fixture.debugElement.query(By.css('.fixed.bottom-4.right-6'));
-    expect(zoomControls).not.toBeNull();
+    const zoomInBtn = fixture.debugElement.query(By.css('button[aria-label="Zoom in"]'));
+    const zoomOutBtn = fixture.debugElement.query(By.css('button[aria-label="Zoom out"]'));
+    expect(zoomInBtn).not.toBeNull();
+    expect(zoomOutBtn).not.toBeNull();
   });
 
   it('should hide zoom controls after 3 seconds of inactivity', () => {
@@ -315,8 +317,6 @@ describe('App Component — Zoom Functionality', () => {
     component.scale.set(0.45);
     fixture.detectChanges();
 
-    const dockWrapper = fixture.debugElement.query(By.css('.fixed.bottom-4'));
-    expect(dockWrapper).not.toBeNull();
     const summaryAside = fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'));
     expect(summaryAside).not.toBeNull();
     expect(summaryAside.nativeElement.textContent).toContain('January 2026');

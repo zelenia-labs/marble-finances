@@ -1,0 +1,75 @@
+/**
+ * Centralized financial formatting utilities.
+ * Single source of truth for currency and percentage display across the app.
+ */
+
+const EXACT_USD_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 0,
+});
+
+/**
+ * Formats a marble count as a compact human-readable USD string (e.g. $500, $25K, $1.5M).
+ */
+export function formatHumanUSD(marbles: number, multiplier: number): string {
+  if (!Number.isFinite(marbles) || !Number.isFinite(multiplier)) {
+    return '$0';
+  }
+  const val = marbles * multiplier;
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+
+  if (abs >= 1_000_000) {
+    const m = abs / 1_000_000;
+    return `${sign}$${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (abs >= 1_000) {
+    const k = abs / 1_000;
+    return `${sign}$${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+  }
+  const rounded = Math.round(abs);
+  if (rounded === 0) return '$0';
+  return `${sign}$${rounded}`;
+}
+
+/**
+ * Formats a marble count as an exact comma-separated USD string without decimals (e.g. $1,017,250).
+ */
+export function formatExactUSD(marbles: number, multiplier: number): string {
+  if (!Number.isFinite(marbles) || !Number.isFinite(multiplier)) {
+    return '$0';
+  }
+  const raw = marbles * multiplier;
+  const rounded = Math.round(raw);
+  if (rounded === 0) return '$0';
+  const sign = rounded < 0 ? '-' : '';
+  return `${sign}$${EXACT_USD_FORMATTER.format(Math.abs(rounded))}`;
+}
+
+/**
+ * Formats a signed growth/delta percentage with a fixed number of decimals (default: 2).
+ * Normalizes -0.00 to +0.00% and returns '—' when no valid baseline exists.
+ */
+export function formatSignedPercentage(
+  value: number | null | undefined,
+  decimals = 2,
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  const factor = 10 ** decimals;
+  const roundedAbs = Math.round((Math.abs(value) + Number.EPSILON) * factor) / factor;
+  const normalized = roundedAbs === 0 ? 0 : value < 0 ? -roundedAbs : roundedAbs;
+  const sign = normalized >= 0 ? '+' : '';
+  return `${sign}${normalized.toFixed(decimals)}%`;
+}
+
+/**
+ * Formats a non-signed allocation/ratio percentage rounded to whole integers (e.g. 56%).
+ */
+export function formatRatioPercentage(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '0%';
+  }
+  const rounded = Math.round(value);
+  return `${Object.is(rounded, -0) ? 0 : rounded}%`;
+}

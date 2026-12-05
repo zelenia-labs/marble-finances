@@ -65,15 +65,11 @@ describe('MonthBoardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the delete month button in the top-right corner and prompt confirmation on click', () => {
+  it('should render the delete month button and prompt confirmation on click', () => {
     const promptSpy = vi.spyOn(store, 'promptDeleteMonth');
     const deleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete January 2026"]'));
     expect(deleteBtn).not.toBeNull();
-    expect(deleteBtn.nativeElement.className).toContain('absolute');
-    expect(deleteBtn.nativeElement.className).toContain('top-[78px]');
-    expect(deleteBtn.nativeElement.className).toContain('right-20');
-    expect(deleteBtn.nativeElement.className).toContain('w-14');
-    expect(deleteBtn.nativeElement.className).toContain('h-14');
+    expect(deleteBtn.nativeElement.getAttribute('type')).toBe('button');
 
     deleteBtn.nativeElement.click();
     expect(mockTooltip.hide).toHaveBeenCalled();

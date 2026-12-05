@@ -192,4 +192,20 @@ describe('PortfolioChartsModalComponent', () => {
     expect(component.timelineLabels()).toEqual([]);
     expect(component.projectionDataConfig()).toEqual({ labels: [], datasets: [] });
   });
+
+  it('should clamp futureMonths input and close on Escape when open', () => {
+    component.updateInput('futureMonths', { target: { value: '120' } } as unknown as Event);
+    expect(component.futureMonths()).toBe(60);
+
+    component.updateInput('futureMonths', { target: { value: '0' } } as unknown as Event);
+    expect(component.futureMonths()).toBe(1);
+
+    component.onEscape();
+    expect(mockStore.toggleCharts).not.toHaveBeenCalled();
+
+    isChartsModalOpenSignal.set(true);
+    fixture.detectChanges();
+    component.onEscape();
+    expect(mockStore.toggleCharts).toHaveBeenCalledWith(false);
+  });
 });

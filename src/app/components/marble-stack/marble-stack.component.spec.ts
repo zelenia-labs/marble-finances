@@ -1,25 +1,11 @@
 // @vitest-environment jsdom
-import { signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  BrowserTestingModule,
-  platformBrowserTesting,
-} from '@angular/platform-browser/testing';
 import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipService } from '../../services/tooltip.service';
 import { FinanceStore } from '../../store/finance.store';
 import { MarbleStackComponent } from './marble-stack.component';
-
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-try {
-  TestBed.initTestEnvironment(
-    BrowserTestingModule,
-    platformBrowserTesting()
-  );
-} catch {
-  // already initialized
-}
 
 describe('MarbleStackComponent — Regression Tests', () => {
   let fixture: ComponentFixture<MarbleStackComponent>;
@@ -53,6 +39,7 @@ describe('MarbleStackComponent — Regression Tests', () => {
     await TestBed.configureTestingModule({
       imports: [MarbleStackComponent],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: FinanceStore, useValue: mockStore },
         { provide: TooltipService, useValue: mockTooltip }
       ]

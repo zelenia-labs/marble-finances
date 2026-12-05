@@ -91,3 +91,9 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - When adding new features, add comprehensive unit tests that cover core logic and edge cases.
 - Use `By.css` to verify the presence and styling of critical UI elements.
 - For interactive components, simulate user actions (click, hover, keyboard) and verify the expected state changes.
+
+## Test Integrity Guardrails
+
+- **Never weaken or tamper with tests**: Do NOT modify or delete existing `expect(...)` assertions to force a failing test to pass after a logic change, unless the user explicitly requested changing that business behavior. If an existing test fails, fix the implementation or stop and report the contract conflict.
+- **Forbidden test patterns**: Never introduce `.skip`, `.only`, `xit`, `fit`, `xdescribe`, `fdescribe`, `xtest` (enforced by ESLint in `eslint.config.js`), or empty/tautological assertions (e.g., `expect(result).toBeDefined()` where exact value assertions belong).
+- **Independent review**: For complex changes to core business logic (`src/app/services/`, `src/app/store/`, `src/app/utils/`), optionally run the independent Maker-Checker audit in `.agents/skills/qa-maker-checker/SKILL.md`, and rely on `.github/CODEOWNERS` human review on PRs touching tests.

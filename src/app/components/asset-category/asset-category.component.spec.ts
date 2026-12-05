@@ -1,24 +1,11 @@
 // @vitest-environment jsdom
-import { signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import {
-  BrowserTestingModule,
-  platformBrowserTesting,
-} from '@angular/platform-browser/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipService } from '../../services/tooltip.service';
 import { AssetCategory, FinanceStore } from '../../store/finance.store';
 import { AssetCategoryComponent } from './asset-category.component';
-
-try {
-  TestBed.initTestEnvironment(
-    BrowserTestingModule,
-    platformBrowserTesting(),
-  );
-} catch {
-  // already initialized
-}
 
 describe('AssetCategoryComponent — Regression Tests', () => {
   let fixture: ComponentFixture<AssetCategoryComponent>;
@@ -80,6 +67,7 @@ describe('AssetCategoryComponent — Regression Tests', () => {
     await TestBed.configureTestingModule({
       imports: [AssetCategoryComponent],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: FinanceStore, useValue: mockStore },
         { provide: TooltipService, useValue: { show: vi.fn(), hide: vi.fn() } },
       ],
