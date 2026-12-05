@@ -32,6 +32,7 @@ test.describe('Accessibility (WCAG 2.2 AA via axe-core)', () => {
     const hud = page.getByRole('complementary', { name: 'Active month summary' });
     await expect(hud).toBeVisible();
     await expect(hud).toHaveCSS('opacity', '1');
+    await expect(page.locator('#canvas-wrapper')).toHaveCSS('opacity', '1');
 
     const canvasResults = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect(canvasResults.violations).toEqual([]);
