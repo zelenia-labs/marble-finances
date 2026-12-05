@@ -156,7 +156,6 @@ describe('FinanceCalculatorService', () => {
     const chart = service.formatChartData(multiYear);
     expect(chart.compositionDatasets[0].backgroundColor).toBe('#A0AAB2');
   });
-
   it('should compute percentage change safely without division by zero', () => {
     expect(calculatePercentageChange(110, 100)).toBeCloseTo(10, 4);
     expect(calculatePercentageChange(75, 100)).toBeCloseTo(-25, 4);
