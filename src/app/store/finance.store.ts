@@ -137,6 +137,7 @@ export interface MarbleFinancesState {
   hasUnsavedChanges: boolean;
   isUnloadModalOpen: boolean;
   deleteMonthIndex: number | null;
+  isInitialLoading: boolean;
   isImportModalOpen: boolean;
   importModalTab: 'guide' | 'validator';
   importInitialText: string;
@@ -177,6 +178,7 @@ const initialState: MarbleFinancesState = {
   hasUnsavedChanges: false,
   isUnloadModalOpen: false,
   deleteMonthIndex: null,
+  isInitialLoading: true,
   isImportModalOpen: false,
   importModalTab: 'guide',
   importInitialText: '',
@@ -200,20 +202,28 @@ export const FinanceStore = signalStore(
       const savedState = persistence.loadMainState() as Partial<MarbleFinancesState> | null;
       const changelog = persistence.loadChangelog();
       if (savedState) {
+        const months = savedState.months ?? [];
         patchState(store, {
           ...savedState,
           changelog,
+          activeTimelineIndex: Math.max(0, months.length - 1),
           hasUnsavedChanges: savedState.hasUnsavedChanges ?? changelog.length > 0,
+          isInitialLoading: false,
         });
       } else {
         const { DEMO_DATA } = await import('../data/demo.data');
-        if (store.months().length > 0) return;
+        if (store.months().length > 0) {
+          patchState(store, { isInitialLoading: false });
+          return;
+        }
         patchState(store, {
           months: DEMO_DATA.months,
           marbleMultiplier: DEMO_DATA.marbleMultiplier,
           customColors: DEMO_DATA.customColors,
           changelog,
+          activeTimelineIndex: Math.max(0, DEMO_DATA.months.length - 1),
           hasUnsavedChanges: changelog.length > 0,
+          isInitialLoading: false,
         });
       }
     },
@@ -227,6 +237,7 @@ export const FinanceStore = signalStore(
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
+        isInitialLoading: false,
       });
     },
     createFreshPortfolio() {
@@ -245,6 +256,7 @@ export const FinanceStore = signalStore(
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
+        isInitialLoading: false,
       });
     },
     exportData() {
@@ -266,6 +278,8 @@ export const FinanceStore = signalStore(
           changelog: [],
           hasUnsavedChanges: false,
           isUnloadModalOpen: false,
+          isInitialLoading: false,
+          activeTimelineIndex: Math.max(0, data.months.length - 1),
         });
       }
     },
@@ -278,6 +292,7 @@ export const FinanceStore = signalStore(
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         isImportModalOpen: false,
+        isInitialLoading: false,
         importInitialText: '',
         importInitialFileName: '',
         activeTimelineIndex: Math.max(0, data.months.length - 1),
@@ -296,6 +311,7 @@ export const FinanceStore = signalStore(
           hasUnsavedChanges: false,
           isUnloadModalOpen: false,
           isImportModalOpen: false,
+          isInitialLoading: false,
           importInitialText: '',
           importInitialFileName: '',
           activeTimelineIndex: Math.max(0, result.portfolio.months.length - 1),

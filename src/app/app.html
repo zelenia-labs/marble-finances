@@ -23,7 +23,7 @@
       <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-90 hidden sm:flex max-w-[calc(100vw-8rem)] pointer-events-none">
         <aside
           aria-label="Active month summary"
-          class="pointer-events-auto animate-slide-up flex items-center rounded-full border border-border-interactive bg-white/90 backdrop-blur-md shadow-sm overflow-hidden text-slate"
+          class="pointer-events-auto flex items-center rounded-full border border-border-interactive bg-white/90 backdrop-blur-md shadow-sm overflow-hidden text-slate"
         >
           <button
             type="button"
@@ -149,7 +149,7 @@
   </div>
 
   <!-- Empty State / Initial Load -->
-  @if (store.months().length === 0) {
+  @if (!store.isInitialLoading() && store.months().length === 0) {
   <div class="absolute inset-0 flex items-center justify-center bg-canvas z-100">
     <div
       class="flex flex-col items-center gap-8 px-12 py-10 bg-white/50 backdrop-blur border border-white/60 shadow-xl rounded-[40px] max-w-lg w-full">
@@ -208,10 +208,11 @@
   <main #mainArea id="main-area" class="flex-1 h-full relative overflow-hidden" [class.cursor-grab]="!isPanningCanvas()"
     [class.cursor-grabbing]="isPanningCanvas()" (wheel)="onWheel($event)" (mousedown)="onMouseDown($event)">
     <div id="canvas-wrapper" #canvasWrapper
-      class="absolute top-0 left-0 flex flex-col gap-96 items-start p-64 pt-96 transition-opacity duration-300"
+      class="absolute top-0 left-0 flex flex-col gap-96 items-start p-64 pt-96"
       [class.opacity-0]="!isCanvasReady()" [class.opacity-100]="isCanvasReady()"
       [class.transition-transform]="isAnimatingPan()" [class.duration-500]="isAnimatingPan()"
       [class.ease-out]="isAnimatingPan()" [style.transform]="canvasTransform()">
+      @defer (when store.months().length > 0; prefetch on idle) {
       <!-- Refactored Canvas: High-Performance CSS Grid Layout (Multi-Year Matrix) -->
       <div id="canvas-grid" class="grid gap-x-96 gap-y-96 items-start auto-cols-min"
         [style.grid-template-columns]="'auto repeat(12, min-content)'"
@@ -253,9 +254,7 @@
         <!-- Calculate fixed column based on actual month name to align Aprils with Aprils, etc. -->
         <div [id]="'month-board-' + item.index" class="relative h-full" [style.grid-row]="yearIdx + 1"
           [style.grid-column]="item.column">
-          @defer (when store.months().length > 0) {
           <app-month-board [monthIndex]="item.index" />
-          }
 
           @defer (when store.compareState()?.baseMonthId === item.month.id && store.isCompareRibbonVisible()) {
           @if (
@@ -293,6 +292,7 @@
         }
         }
       </div>
+      }
     </div>
   </main>
   @defer (when store.isChartsModalOpen()) {

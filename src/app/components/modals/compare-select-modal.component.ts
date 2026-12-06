@@ -9,11 +9,12 @@ import {
 } from '@angular/core';
 
 import { FinanceStore } from '../../store/finance.store';
+import { FullMonthDatePipe } from '../../pipes/full-month-date.pipe';
 import { ModalComponent, ModalButton } from './modal.component';
 
 @Component({
   selector: 'app-compare-select-modal',
-  imports: [ModalComponent],
+  imports: [ModalComponent, FullMonthDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal
@@ -35,7 +36,7 @@ import { ModalComponent, ModalButton } from './modal.component';
             class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-[14px] font-bold text-slate focus:ring-2 focus:ring-inset focus:ring-slate/20 outline-none cursor-pointer"
           >
             @for (m of reversedMonths(); track m.id) {
-              <option [value]="m.id" [selected]="m.id === baseId()">{{ m.date }}</option>
+              <option [value]="m.id" [selected]="m.id === baseId()">{{ m.date | fullMonthDate }}</option>
             }
           </select>
         </div>
@@ -57,7 +58,7 @@ import { ModalComponent, ModalButton } from './modal.component';
                 [selected]="m.id === targetId()"
                 [disabled]="m.id === baseId()"
               >
-                {{ m.date }}
+                {{ m.date | fullMonthDate }}
               </option>
             }
           </select>

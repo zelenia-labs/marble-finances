@@ -43,7 +43,7 @@ import { PanelComponent } from './panel.component';
                     {{ item.timestamp | date: 'h:mm a' }}
                   </span>
                   <span class="text-[10px] font-bold text-slate/60 hidden group-hover:block transition-all whitespace-nowrap uppercase">
-                     • {{ item.timestamp | date: 'MMM d, y' }}
+                     • {{ item.timestamp | date: 'MMMM d, y' }}
                   </span>
                 </time>
 

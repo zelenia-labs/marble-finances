@@ -1,7 +1,7 @@
 <header class="contents">
   <!-- Primary Application Navigation -->
   <nav
-    class="fixed top-4 left-6 z-110 flex items-center animate-slide-in-left"
+    class="fixed top-4 left-6 z-110 flex items-center"
     aria-label="Timeline navigation"
     [class.hidden]="store.months().length === 0"
   >
@@ -58,7 +58,7 @@
   </nav>
 
   <!-- Main Actions Tools -->
-  <nav class="fixed top-4 right-6 z-110 animate-slide-in-right" aria-label="Application actions">
+  <nav class="fixed top-4 right-6 z-110" aria-label="Application actions">
     <ul class="flex items-center gap-4 m-0 p-0 list-none">
       @if (store.months().length > 0) {
         <li>

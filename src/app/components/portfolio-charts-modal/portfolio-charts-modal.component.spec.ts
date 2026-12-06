@@ -165,7 +165,7 @@ describe('PortfolioChartsModalComponent', () => {
   it('should separate historical timeline labels from extended projection labels and compute datasets cleanly', () => {
     const histLabels = component.historicalTimelineLabels();
     const projLabels = component.timelineLabels();
-    expect(histLabels.map((l) => l.month)).toEqual(['Jan', 'Feb']);
+    expect(histLabels.map((l) => l.month)).toEqual(['January', 'February']);
     expect(projLabels).toHaveLength(2 + component.futureMonths());
 
     const composition = component.compositionData();
