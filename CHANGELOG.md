@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/zelenia-labs/marble-finances/compare/v1.1.1...v1.1.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **canvas:** eliminate initial CLS, fix framing and focus zoom, and display full English month names ([#23](https://github.com/zelenia-labs/marble-finances/issues/23)) ([f6eebfb](https://github.com/zelenia-labs/marble-finances/commit/f6eebfb382ba04fd9af38113577cc5e74b2fdd2c))
+
 ## [1.1.1](https://github.com/zelenia-labs/marble-finances/compare/v1.1.0...v1.1.1) (2026-12-05)
 
 
