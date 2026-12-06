@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/zelenia-labs/marble-finances/compare/v1.1.0...v1.1.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **audit:** resolve angular reactivity, memory leak, and accessibility issues ([#21](https://github.com/zelenia-labs/marble-finances/issues/21)) ([0a5519d](https://github.com/zelenia-labs/marble-finances/commit/0a5519d9d22b5d54e6c189ef53b0c616d91f8425))
+
 ## [1.1.0](https://github.com/zelenia-labs/marble-finances/compare/v1.0.0...v1.1.0) (2026-12-05)
 
 
