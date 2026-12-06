@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { AssetCategory, CashFlowItem, MonthRecord } from '../store/finance.store';
 import { TAILWIND_COLOR_MAP } from '../utils/color.util';
+import { formatFullMonthDate } from '../utils/date-format.util';
 
 export interface MonthStats {
   mtm: number;
@@ -135,7 +136,7 @@ export class FinanceCalculatorService {
   }
 
   formatChartData(months: MonthRecord[]) {
-    const labels = months.map((m) => m.date);
+    const labels = months.map((m) => formatFullMonthDate(m.date));
 
     const categoryMap = new Map<string, { label: string; color: string }>();
     months.forEach((m) => {

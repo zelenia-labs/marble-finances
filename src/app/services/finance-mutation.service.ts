@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Asset, AssetCategory, CashFlowItem, ForwardAction, MonthRecord } from '../store/finance.store';
+import { FULL_MONTH_NAMES, formatFullMonthDate, getMonthIndex } from '../utils/date-format.util';
 
 @Injectable({
   providedIn: 'root',
@@ -95,25 +96,25 @@ export class FinanceMutationService {
 
   duplicateMonth(months: MonthRecord[], sourceIdx: number, customDate?: string): MonthRecord[] {
     const sourceMonth = months[sourceIdx];
-    let nextDateStr = customDate;
+    let nextDateStr = customDate ? formatFullMonthDate(customDate) : undefined;
     let nextId: string;
-    
+
     if (!nextDateStr) {
       const lastMonth = months[months.length - 1];
       const dateParts = lastMonth.date.trim().split(' ');
-      const mStr = dateParts[0];
-      let yNum = parseInt(dateParts[1]);
-      const monthNames = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'
-      ];
-      let mIdx = monthNames.findIndex((m) => m.toLowerCase().startsWith(mStr.toLowerCase()));
+      let yNum = parseInt(dateParts[1], 10);
+      let mIdx = getMonthIndex(lastMonth.date);
       if (mIdx === -1) mIdx = 0;
-      if (mIdx === 11) { mIdx = 0; yNum++; } else { mIdx++; }
-      nextDateStr = `${monthNames[mIdx]} ${yNum}`;
-      nextId = `${monthNames[mIdx]}_${yNum}_${Date.now()}`;
+      if (mIdx === 11) {
+        mIdx = 0;
+        yNum++;
+      } else {
+        mIdx++;
+      }
+      nextDateStr = `${FULL_MONTH_NAMES[mIdx]} ${yNum}`;
+      nextId = `${FULL_MONTH_NAMES[mIdx]}_${yNum}_${Date.now()}`;
     } else {
-      nextId = `${nextDateStr.replace(' ', '_')}_${Date.now()}`;
+      nextId = `${nextDateStr.replace(/\s+/g, '_')}_${Date.now()}`;
     }
 
     const incompleteActions = sourceMonth.actionItems

@@ -12,9 +12,9 @@
     <!-- Centered Header with Unified Title Color -->
     <div class="flex flex-col items-center shrink-0">
         <div class="flex items-center gap-6">
-            <span class="text-4xl font-black text-slate tracking-tighter">{{ baseMonth()!.date }}</span>
+            <span class="text-4xl font-black text-slate tracking-tighter">{{ baseMonth()!.date | fullMonthDate }}</span>
             <span class="text-md font-black text-slate/40 uppercase tracking-widest my-1">vs</span>
-            <span class="text-4xl font-black text-slate tracking-tighter">{{ targetMonth()!.date }}</span>
+            <span class="text-4xl font-black text-slate tracking-tighter">{{ targetMonth()!.date | fullMonthDate }}</span>
         </div>
     </div>
 

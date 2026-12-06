@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { FinanceStore, formatHumanUSD } from '../../store/finance.store';
 import { FinanceCalculatorService } from '../../services/finance-calculator.service';
 import { SignedPercentPipe } from '../../pipes/signed-percent.pipe';
+import { FullMonthDatePipe } from '../../pipes/full-month-date.pipe';
 
 @Component({
   selector: 'app-comparison-overlay',
-  imports: [SignedPercentPipe],
+  imports: [SignedPercentPipe, FullMonthDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:

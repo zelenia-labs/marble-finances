@@ -27,6 +27,7 @@ import { HistoryPanelComponent } from './components/panel/history-panel.componen
 import { TooltipService } from './services/tooltip.service';
 import { FinanceStore, formatHumanUSD } from './store/finance.store';
 import { CANVAS_SCALE } from './utils/canvas-scale.token';
+import { FULL_MONTH_NAMES, formatFullMonthDate, getMonthIndex } from './utils/date-format.util';
 import { calculateCenteringCoordinates } from './utils/geometry.utils';
 import { SignedPercentPipe } from './pipes/signed-percent.pipe';
 
@@ -82,7 +83,7 @@ export class App {
     const idx = this.store.deleteMonthIndex();
     if (idx === null) return '';
     const month = this.store.months()[idx];
-    const name = month?.date || 'this month';
+    const name = formatFullMonthDate(month?.date) || 'this month';
     return `Are you sure you want to delete ${name}? All assets, cash flow items, and action items in this month will be removed.`;
   });
 
@@ -101,7 +102,7 @@ export class App {
     const multiplier = this.store.marbleMultiplier();
     return {
       index: idx,
-      date: month.date,
+      date: formatFullMonthDate(month.date),
       totalFormatted: formatHumanUSD(stats.currentTotal, multiplier),
       liquidFormatted: formatHumanUSD(stats.liquidNetWorth, multiplier),
       mtm: stats.mtm,
@@ -206,7 +207,7 @@ export class App {
             const target = document.getElementById('month-board-' + idx);
             if (target) {
               const board = target.querySelector('app-month-board > section') as HTMLElement;
-              this.centerOnBoard(board || target);
+              this.centerOnBoard(board || target, true, undefined, idx);
             }
           }, 10);
           onCleanup(() => clearTimeout(timer));
@@ -215,20 +216,19 @@ export class App {
       }
     });
 
-    // Unified stealth-framing on first load of data
+    // Unified stealth-framing on first load of data (positions canvas before revealing)
     let initialFramingDone = false;
     effect((onCleanup) => {
       const months = this.store.months();
       if (months.length > 0 && !initialFramingDone) {
         initialFramingDone = true;
-        // Extended delay to ensure the board layout and offsets have fully stabilized
-        const timer = setTimeout(() => {
-          this.jumpToLatestMonth(false);
-        }, 850);
-        onCleanup(() => clearTimeout(timer));
+        this.scheduleInitialFraming();
+        onCleanup(() => this.cancelInitFrame());
       } else if (months.length === 0) {
         initialFramingDone = false;
+        this.hasUserInteracted = false;
         this.isCanvasReady.set(false);
+        this.cancelInitFrame();
       }
     });
 
@@ -240,6 +240,7 @@ export class App {
     this.destroyRef.onDestroy(() => {
       if (this.zoomTimeout) clearTimeout(this.zoomTimeout);
       if (this.panTimeout) clearTimeout(this.panTimeout);
+      this.cancelInitFrame();
     });
   }
 
@@ -255,11 +256,58 @@ export class App {
 
   private zoomTimeout: ReturnType<typeof setTimeout> | null = null;
   private panTimeout: ReturnType<typeof setTimeout> | null = null;
+  private initFrameRafId: number | null = null;
+  private initFrameTimerId: ReturnType<typeof setTimeout> | null = null;
+  private hasUserInteracted = false;
 
   private startX = 0;
   private startY = 0;
 
   readonly tooltipPopover = viewChild<ElementRef<HTMLElement>>('tooltipPopover');
+
+  private cancelInitFrame() {
+    if (this.initFrameRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.initFrameRafId);
+      this.initFrameRafId = null;
+    }
+    if (this.initFrameTimerId !== null) {
+      clearTimeout(this.initFrameTimerId);
+      this.initFrameTimerId = null;
+    }
+  }
+
+  private scheduleInitialFraming(minFrames = 2, maxAttempts = 120) {
+    this.cancelInitFrame();
+    let frame = 0;
+    const step = () => {
+      this.initFrameRafId = null;
+      this.initFrameTimerId = null;
+      if (this.hasUserInteracted || this.store.months().length === 0) return;
+
+      frame++;
+      const idx = this.store.months().length - 1;
+      const target = document.getElementById('month-board-' + idx);
+      const board = (target?.querySelector('app-month-board > section') as HTMLElement | null) || target;
+      const measured = !!board && board.offsetWidth > 0 && board.offsetHeight > 0;
+
+      if ((frame >= minFrames && measured) || frame >= maxAttempts) {
+        this.jumpToLatestMonth(false);
+        return;
+      }
+
+      if (typeof requestAnimationFrame === 'function') {
+        this.initFrameRafId = requestAnimationFrame(step);
+      } else {
+        this.initFrameTimerId = setTimeout(step, 16);
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      this.initFrameRafId = requestAnimationFrame(step);
+    } else {
+      this.initFrameTimerId = setTimeout(step, 16);
+    }
+  }
 
   private schedulePanAnimationEnd(delayMs = 550) {
     if (this.panTimeout) {
@@ -288,9 +336,12 @@ export class App {
   }
 
   private updateTransform() {
-    this.canvasTransform.set(
-      `translate(${this.panX()}px, ${this.panY()}px) scale(${this.scale()})`,
-    );
+    const transform = `translate(${this.panX()}px, ${this.panY()}px) scale(${this.scale()})`;
+    const wrapper = this.mainArea()?.nativeElement.querySelector('#canvas-wrapper') as HTMLElement | null;
+    if (wrapper) {
+      wrapper.style.transform = transform;
+    }
+    this.canvasTransform.set(transform);
     this.updateActiveTimelineTracker();
 
     if (!this.isCanvasReady()) {
@@ -299,10 +350,11 @@ export class App {
   }
 
   jumpToTimelineIndex(idx: number) {
+    this.hasUserInteracted = true;
     const target = document.getElementById('month-board-' + idx);
     if (target) {
       const board = target.querySelector('app-month-board > section') as HTMLElement;
-      this.centerOnBoard(board || target);
+      this.centerOnBoard(board || target, true, undefined, idx);
     }
   }
 
@@ -310,39 +362,53 @@ export class App {
     const mainArea = this.mainArea();
     if (this.isAnimatingPan() || !mainArea) return;
 
-    const boards = Array.from(document.querySelectorAll('app-month-board > section')) as HTMLElement[];
-    if (boards.length === 0) return;
+    const viewportEl = mainArea.nativeElement;
+    const viewW = viewportEl.clientWidth;
+    const viewH = viewportEl.clientHeight;
+    if (viewW === 0 && viewH === 0) return;
 
-    const viewportRect = mainArea.nativeElement.getBoundingClientRect();
-    const screenCenterX = viewportRect.left + viewportRect.width / 2;
-    const screenCenterY = viewportRect.top + viewportRect.height / 2;
+    const wrapper = viewportEl.querySelector('#canvas-wrapper') as HTMLElement | null;
+    const boardWrappers = Array.from(
+      viewportEl.querySelectorAll<HTMLElement>('[id^="month-board-"]'),
+    );
+    if (boardWrappers.length === 0) return;
 
-    let closestIdx = 0;
+    const screenCenterX = viewW / 2;
+    const screenCenterY = viewH / 2;
+    const s = this.scale();
+    const px = this.panX();
+    const py = this.panY();
+
+    let closestIdx = -1;
     let minDiff = Infinity;
 
-    // Batch read and calculate to avoid layout thrashing
-    for (let i = 0; i < boards.length; i++) {
-      const bRect = boards[i].getBoundingClientRect();
-      const bCenterX = bRect.left + bRect.width / 2;
-      const bCenterY = bRect.top + bRect.height / 2;
+    for (const wrapperEl of boardWrappers) {
+      const monthIdx = Number(wrapperEl.id.replace('month-board-', ''));
+      if (!Number.isInteger(monthIdx)) continue;
 
-      const diff = Math.sqrt(
-        Math.pow(bCenterX - screenCenterX, 2) + Math.pow(bCenterY - screenCenterY, 2),
-      );
+      const board =
+        (wrapperEl.querySelector('app-month-board > section') as HTMLElement | null) || wrapperEl;
+      if (board.offsetWidth === 0 && board.offsetHeight === 0) continue;
 
+      const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
+      const bCenterX = (offsetL + board.offsetWidth / 2) * s + px;
+      const bCenterY = (offsetT + board.offsetHeight / 2) * s + py;
+
+      const diff = Math.hypot(bCenterX - screenCenterX, bCenterY - screenCenterY);
       if (diff < minDiff) {
         minDiff = diff;
-        closestIdx = i;
+        closestIdx = monthIdx;
       }
     }
 
-    if (this.store.activeTimelineIndex() !== closestIdx) {
+    if (closestIdx !== -1 && this.store.activeTimelineIndex() !== closestIdx) {
       this.store.setActiveTimelineIndex(closestIdx);
     }
   }
 
   onWheel(e: WheelEvent) {
     e.preventDefault();
+    this.hasUserInteracted = true;
     if (this.isAnimatingPan()) this.isAnimatingPan.set(false);
 
     if (e.ctrlKey || e.metaKey) {
@@ -407,47 +473,65 @@ export class App {
     const target = document.getElementById('month-board-' + idx);
     if (target) {
       const board = target.querySelector('app-month-board > section') as HTMLElement;
-      this.centerOnBoard(board || target, animate);
+      this.centerOnBoard(board || target, animate, undefined, idx);
     }
   }
 
   zoomToNextFrame() {
-    const boards = Array.from(document.querySelectorAll('app-month-board > section')) as HTMLElement[];
-    const screenCenterX = window.innerWidth / 2;
-    let closestIdx = 0;
-    let minDiff = Infinity;
-
+    this.hasUserInteracted = true;
+    const viewport = this.mainArea().nativeElement;
+    const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement | null;
+    const screenCenterX = viewport.clientWidth / 2;
     const s = this.scale();
     const px = this.panX();
 
-    boards.forEach((b, idx) => {
-      const boardCenterScreenX = (b.offsetLeft + b.offsetWidth / 2) * s + px;
+    const entries = Array.from(
+      viewport.querySelectorAll<HTMLElement>('[id^="month-board-"]'),
+    )
+      .map((wrapperEl) => {
+        const monthIdx = Number(wrapperEl.id.replace('month-board-', ''));
+        const board =
+          (wrapperEl.querySelector('app-month-board > section') as HTMLElement | null) || wrapperEl;
+        return { monthIdx, board };
+      })
+      .filter((entry) => Number.isInteger(entry.monthIdx))
+      .sort((a, b) => a.monthIdx - b.monthIdx);
+
+    let closestPos = 0;
+    let minDiff = Infinity;
+
+    entries.forEach((entry, pos) => {
+      const { offsetL } = this.getBoardOffset(entry.board, wrapper);
+      const boardCenterScreenX = (offsetL + entry.board.offsetWidth / 2) * s + px;
       const diff = Math.abs(boardCenterScreenX - screenCenterX);
       if (diff < minDiff) {
         minDiff = diff;
-        closestIdx = idx;
+        closestPos = pos;
       }
     });
 
-    if (closestIdx < boards.length - 1) {
-      this.centerOnBoard(boards[closestIdx + 1]);
+    if (closestPos < entries.length - 1) {
+      const next = entries[closestPos + 1];
+      this.centerOnBoard(next.board, true, undefined, next.monthIdx);
     } else {
       this.addMonth();
     }
   }
 
-  centerOnBoard(board: HTMLElement, animate = true, targetScale?: number) {
+  centerOnBoard(board: HTMLElement, animate = true, targetScale?: number, monthIndex?: number) {
     const viewport = this.mainArea().nativeElement;
     const viewW = viewport.clientWidth;
     const viewH = viewport.clientHeight;
     const bWidth = board.offsetWidth;
     const bHeight = board.offsetHeight;
 
+    const horizontalPadding = Math.min(96, Math.max(32, Math.round(viewW * 0.06)));
+    const verticalPadding = 168;
     const fitScale =
       bWidth > 0 && bHeight > 0
-        ? Math.min((viewH - 152) / bHeight, (viewW - 140) / bWidth)
+        ? Math.min((viewH - verticalPadding) / bHeight, (viewW - horizontalPadding) / bWidth)
         : 0.42;
-    const startScale = targetScale ?? Math.min(Math.max(fitScale, 0.28), 0.52);
+    const startScale = targetScale ?? Math.min(Math.max(fitScale, 0.08), 0.65);
 
     const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement | null;
     const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
@@ -461,6 +545,10 @@ export class App {
       offsetT,
       startScale,
     );
+
+    if (monthIndex !== undefined) {
+      this.store.setActiveTimelineIndex(monthIndex);
+    }
 
     this.scale.set(startScale);
     if (animate) {
@@ -476,6 +564,7 @@ export class App {
   }
 
   focusMonthDetails(idx?: number) {
+    this.hasUserInteracted = true;
     const months = this.store.months();
     if (months.length === 0) return;
     const targetIdx = idx ?? Math.min(Math.max(0, this.store.activeTimelineIndex()), months.length - 1);
@@ -485,14 +574,30 @@ export class App {
 
     const viewport = this.mainArea().nativeElement;
     const viewW = viewport.clientWidth;
-    const focusScale = 0.78;
+    const viewH = viewport.clientHeight;
+    const bWidth = board.offsetWidth;
+    const bHeight = board.offsetHeight;
+
+    const horizontalPadding = Math.min(64, Math.max(24, Math.round(viewW * 0.04)));
+    const widthFitScale = bWidth > 0 ? (viewW - horizontalPadding) / bWidth : 0.78;
+    const focusScale = Math.min(Math.max(widthFitScale, 0.12), 1.0);
 
     const wrapper = viewport.querySelector('#canvas-wrapper') as HTMLElement | null;
     const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
 
-    const targetPanX = Math.round(viewW * 0.14 - offsetL * focusScale);
-    const targetPanY = Math.round(96 - offsetT * focusScale);
+    const { targetPanX, targetPanY: centeredPanY } = calculateCenteringCoordinates(
+      viewW,
+      viewH,
+      bWidth,
+      bHeight,
+      offsetL,
+      offsetT,
+      focusScale,
+    );
+    const fitsVertically = bHeight * focusScale <= viewH - 140;
+    const targetPanY = fitsVertically ? centeredPanY : Math.round(84 - offsetT * focusScale);
 
+    this.store.setActiveTimelineIndex(targetIdx);
     this.scale.set(focusScale);
     this.panX.set(targetPanX);
     this.panY.set(targetPanY);
@@ -501,6 +606,7 @@ export class App {
   }
 
   onMouseDown(e: MouseEvent) {
+    this.hasUserInteracted = true;
     const target = e.target as HTMLElement;
     if (target.closest('.interactive-element') || target.hasAttribute('contenteditable')) return;
     if (this.isAnimatingPan()) this.isAnimatingPan.set(false);
@@ -530,12 +636,14 @@ export class App {
 
   zoomIn(e?: Event) {
     if (e) e.stopPropagation();
+    this.hasUserInteracted = true;
     this.showZoomControls();
     this.applyZoom(1.2);
   }
 
   zoomOut(e?: Event) {
     if (e) e.stopPropagation();
+    this.hasUserInteracted = true;
     this.showZoomControls();
     this.applyZoom(1 / 1.2);
   }
@@ -628,10 +736,11 @@ export class App {
     this.store.duplicateMonth(this.store.months().length - 1);
 
     setTimeout(() => {
-      const target = document.getElementById('month-board-' + (this.store.months().length - 1));
+      const idx = this.store.months().length - 1;
+      const target = document.getElementById('month-board-' + idx);
       if (target) {
         const board = target.querySelector('app-month-board > section') as HTMLElement;
-        this.centerOnBoard(board || target);
+        this.centerOnBoard(board || target, true, undefined, idx);
       }
     }, 50);
   }
@@ -648,7 +757,8 @@ export class App {
       const result = await this.store.importFileWithReport(input.files[0]);
       input.value = '';
       if (result.valid) {
-        setTimeout(() => this.jumpToLatestMonth(false), 500);
+        this.hasUserInteracted = false;
+        this.scheduleInitialFraming();
       }
     }
   }
@@ -663,22 +773,7 @@ export class App {
   }
 
   getMonthColumn(dateStr: string): number {
-    const m = dateStr.trim().split(' ')[0].toLowerCase();
-    const months = [
-      'january',
-      'february',
-      'march',
-      'april',
-      'may',
-      'june',
-      'july',
-      'august',
-      'september',
-      'october',
-      'november',
-      'december',
-    ];
-    const idx = months.findIndex((name) => name.startsWith(m));
+    const idx = getMonthIndex(dateStr);
     return idx !== -1 ? idx + 2 : 2;
   }
 
@@ -692,21 +787,7 @@ export class App {
   }
 
   getMonthNameFromIndex(idx: number): string {
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return months[idx - 1] || 'Unknown';
+    return FULL_MONTH_NAMES[idx - 1] || 'Unknown';
   }
 
   addSpecificMonth(year: number, monthIdx: number) {
@@ -730,10 +811,11 @@ export class App {
     this.store.duplicateMonth(sourceIdx, dateStr);
 
     setTimeout(() => {
-      const boards = document.querySelectorAll('app-month-board > section');
       const newIdx = this.store.months().findIndex((m) => m.date === dateStr);
-      const targetBoard = boards[newIdx] as HTMLElement;
-      if (targetBoard) this.centerOnBoard(targetBoard);
+      const target = newIdx !== -1 ? document.getElementById('month-board-' + newIdx) : null;
+      const targetBoard =
+        (target?.querySelector('app-month-board > section') as HTMLElement | null) || target;
+      if (targetBoard) this.centerOnBoard(targetBoard, true, undefined, newIdx);
     }, 50);
   }
 }

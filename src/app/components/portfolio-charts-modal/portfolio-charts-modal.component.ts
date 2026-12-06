@@ -31,6 +31,7 @@ import {
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { FinanceStore } from '../../store/finance.store';
 import { hexToRgba } from '../../utils/color.util';
+import { FULL_MONTH_NAMES, normalizeMonthName, parseMonthYearDate } from '../../utils/date-format.util';
 
 declare module 'chart.js' {
   interface TooltipPositionerMap {
@@ -92,24 +93,6 @@ interface TimelineLabel {
   year: number | string;
   isNewYear: boolean;
   index: number;
-}
-
-const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-
-function parseMonthDate(dateStr: string): Date | null {
-  const parsed = new Date(dateStr);
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed;
-  }
-  const parts = dateStr.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    const year = parseInt(parts[parts.length - 1], 10);
-    const mIdx = MONTH_ABBR.findIndex((abbr) => parts[0].toLowerCase().startsWith(abbr.toLowerCase()));
-    if (!Number.isNaN(year) && mIdx !== -1) {
-      return new Date(year, mIdx, 1);
-    }
-  }
-  return null;
 }
 
 @Component({
@@ -271,13 +254,13 @@ export class PortfolioChartsModalComponent {
 
     let prevYear: number | string | null = null;
     return months.map((m, i) => {
-      const date = parseMonthDate(m.date);
+      const date = parseMonthYearDate(m.date);
       if (date) {
         const year = date.getFullYear();
         const isNewYear = date.getMonth() === 0 || i === 0 || year !== prevYear;
         prevYear = year;
         return {
-          month: MONTH_ABBR[date.getMonth()],
+          month: FULL_MONTH_NAMES[date.getMonth()],
           year,
           isNewYear,
           index: i,
@@ -288,7 +271,7 @@ export class PortfolioChartsModalComponent {
       const isNewYear = i === 0 || year !== prevYear;
       prevYear = year;
       return {
-        month: parts[0]?.slice(0, 3) || m.date,
+        month: normalizeMonthName(parts[0] || m.date),
         year,
         isNewYear,
         index: i,
@@ -303,7 +286,7 @@ export class PortfolioChartsModalComponent {
     const baseLabels = this.historicalTimelineLabels();
     const futureCount = this.futureMonths();
     const lastMonth = months[months.length - 1];
-    const lastDate = parseMonthDate(lastMonth.date);
+    const lastDate = parseMonthYearDate(lastMonth.date);
     if (!lastDate) {
       return baseLabels;
     }
@@ -314,7 +297,7 @@ export class PortfolioChartsModalComponent {
       const monthIdx = date.getMonth();
       const year = date.getFullYear();
       labels.push({
-        month: MONTH_ABBR[monthIdx],
+        month: FULL_MONTH_NAMES[monthIdx],
         year,
         isNewYear: monthIdx === 0,
         index: months.length + i - 1,

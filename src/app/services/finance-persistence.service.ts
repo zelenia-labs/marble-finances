@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { ChangelogEntry, MonthRecord, ImportedPortfolio } from '../store/finance.store';
+import { formatFullMonthDate } from '../utils/date-format.util';
 import {
   CsvImportOptions,
   ImportValidationResult,
@@ -51,6 +52,7 @@ export class FinancePersistenceService {
       if (parsed.months) {
         parsed.months = parsed.months.map((m: MonthRecord) => ({
           ...m,
+          date: formatFullMonthDate(m.date),
           assetCategories: m.assetCategories.filter(
             (cat) => cat.assets.reduce((sum, a) => sum + a.val, 0) > 0,
           ),

@@ -84,6 +84,7 @@ export function createMockFinanceStore(overrides: Record<string, unknown> = {}) 
     isUnloadModalOpen: signal(false),
     hasUnsavedChanges: signal(false),
     deleteMonthIndex: signal<number | null>(null),
+    isInitialLoading: signal(false),
     isImportModalOpen: signal(false),
     importModalTab: signal<'guide' | 'validator'>('guide'),
     importInitialText: signal(''),

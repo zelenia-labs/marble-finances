@@ -1,5 +1,5 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
@@ -31,11 +31,14 @@ describe('App Component — Zoom Functionality', () => {
     isUnloadModalOpen: ReturnType<typeof signal<boolean>>;
     hasUnsavedChanges: ReturnType<typeof signal<boolean>>;
     deleteMonthIndex: ReturnType<typeof signal<number | null>>;
+    isInitialLoading: ReturnType<typeof signal<boolean>>;
     isImportModalOpen: ReturnType<typeof signal<boolean>>;
     importModalTab: ReturnType<typeof signal<'guide' | 'validator'>>;
     importInitialText: ReturnType<typeof signal<string>>;
     importInitialFileName: ReturnType<typeof signal<string>>;
     marbleMultiplier: ReturnType<typeof signal<number>>;
+    assetsGridSize: ReturnType<typeof signal<number>>;
+    flowGridSize: ReturnType<typeof signal<number>>;
     monthStats: ReturnType<typeof signal<Map<string, unknown>>>;
     autoApplyForward: ReturnType<typeof signal<boolean>>;
     setActiveTimelineIndex: ReturnType<typeof vi.fn>;
@@ -84,11 +87,14 @@ describe('App Component — Zoom Functionality', () => {
       isUnloadModalOpen: signal(false),
       hasUnsavedChanges: signal(false),
       deleteMonthIndex: signal(null),
+      isInitialLoading: signal(false),
       isImportModalOpen: signal(false),
       importModalTab: signal<'guide' | 'validator'>('guide'),
       importInitialText: signal(''),
       importInitialFileName: signal(''),
       marbleMultiplier: signal(1000),
+      assetsGridSize: signal(5),
+      flowGridSize: signal(5),
       monthStats: signal(new Map()),
       autoApplyForward: signal(false),
       setActiveTimelineIndex: vi.fn(),
@@ -329,5 +335,135 @@ describe('App Component — Zoom Functionality', () => {
     const focusSpy = vi.spyOn(component, 'focusMonthDetails');
     monthZoomBtn.nativeElement.click();
     expect(focusSpy).toHaveBeenCalledWith(0);
+  });
+
+  it('should scale wide month boards below 0.28 so they fit inside narrow viewports and sync activeTimelineIndex', () => {
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 770, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 980, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const fakeBoard = document.createElement('section');
+    Object.defineProperty(fakeBoard, 'offsetWidth', { value: 3800, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetHeight', { value: 1600, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetLeft', { value: 5000, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetTop', { value: 2000, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetParent', { value: wrapper, configurable: true });
+
+    component.centerOnBoard(fakeBoard, false, undefined, 26);
+
+    const horizontalPadding = Math.min(96, Math.max(32, Math.round(770 * 0.06)));
+    const expectedScale = (770 - horizontalPadding) / 3800;
+    expect(component.scale()).toBeCloseTo(expectedScale, 5);
+    expect(component.scale()).toBeLessThan(0.28);
+    expect(fakeBoard.offsetWidth * component.scale()).toBeLessThanOrEqual(770);
+    expect(mockStore.setActiveTimelineIndex).toHaveBeenCalledWith(26);
+  });
+
+  it('should center focusMonthDetails across viewport width instead of anchoring top-left at 0.78', async () => {
+    const mJan = {
+      id: 'm1',
+      date: 'January 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    const mMar = { ...mJan, id: 'm2', date: 'March 2026' };
+    mockStore.months.set([mJan, mMar]);
+    mockStore.monthsByYear.set([
+      {
+        year: '2026',
+        ytd: 0,
+        items: [
+          { month: mJan, index: 0 },
+          { month: mMar, index: 1 },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 800, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const boardHost = document.getElementById('month-board-1')!;
+    const boardSection = boardHost.querySelector('app-month-board > section') as HTMLElement;
+    const targetEl = boardSection || boardHost;
+
+    Object.defineProperty(targetEl, 'offsetWidth', { value: 2000, configurable: true });
+    Object.defineProperty(targetEl, 'offsetHeight', { value: 1200, configurable: true });
+    Object.defineProperty(targetEl, 'offsetLeft', { value: 3000, configurable: true });
+    Object.defineProperty(targetEl, 'offsetTop', { value: 500, configurable: true });
+    Object.defineProperty(targetEl, 'offsetParent', { value: wrapper, configurable: true });
+
+    component.focusMonthDetails(1);
+
+    const horizontalPadding = Math.min(64, Math.max(24, Math.round(1000 * 0.04)));
+    const expectedScale = (1000 - horizontalPadding) / 2000;
+    expect(component.scale()).toBeCloseTo(expectedScale, 5);
+    // Centered horizontally: left edge at horizontalPadding / 2
+    const renderedLeftEdge = 3000 * expectedScale + component.panX();
+    expect(renderedLeftEdge).toBeCloseTo(horizontalPadding / 2, 1);
+    expect(mockStore.setActiveTimelineIndex).toHaveBeenCalledWith(1);
+  });
+
+  it('should format activeMonthSummary date as full English month and apply wrapper transform synchronously before reveal', () => {
+    mockStore.months.set([
+      {
+        id: 'm1',
+        date: 'Mar 2026',
+        grossAnnual: '100',
+        netAnnual: '80',
+        netMonthly: '6',
+        flow: [],
+        assetCategories: [],
+        actionItems: [],
+      },
+    ]);
+    mockStore.monthStats.set(
+      new Map([
+        [
+          'm1',
+          {
+            mtm: 1.5,
+            ytd: 4.2,
+            currentTotal: 120,
+            cashPercent: 50,
+            investmentsPercent: 50,
+            liquidNetWorth: 120,
+          },
+        ],
+      ]),
+    );
+    mockStore.activeTimelineIndex.set(0);
+    fixture.detectChanges();
+
+    expect(component.activeMonthSummary()?.date).toBe('March 2026');
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 1200, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 900, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const fakeBoard = document.createElement('section');
+    Object.defineProperty(fakeBoard, 'offsetWidth', { value: 2000, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetHeight', { value: 1200, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetLeft', { value: 0, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetTop', { value: 0, configurable: true });
+    Object.defineProperty(fakeBoard, 'offsetParent', { value: wrapper, configurable: true });
+
+    component.centerOnBoard(fakeBoard, false, undefined, 0);
+
+    expect(component.isCanvasReady()).toBe(true);
+    expect(wrapper.style.transform).toBe('translate(36px, 111.6px) scale(0.564)');
+    expect(component.canvasTransform()).toContain('scale(0.564)');
   });
 });

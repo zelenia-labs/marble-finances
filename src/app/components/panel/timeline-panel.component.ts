@@ -10,6 +10,7 @@ import { FinanceStore } from '../../store/finance.store';
 import { TooltipService } from '../../services/tooltip.service';
 import { PanelComponent } from './panel.component';
 import { SignedPercentPipe } from '../../pipes/signed-percent.pipe';
+import { normalizeMonthName } from '../../utils/date-format.util';
 
 interface TimelineYear {
   year: string;
@@ -149,23 +150,7 @@ export class TimelinePanelComponent {
       const parts = str.split(' ');
       const yy = parts[parts.length - 1];
       const mmStr = parts.slice(0, parts.length - 1).join(' ');
-
-      const fullMonths: Record<string, string> = {
-        jan: 'January',
-        feb: 'February',
-        mar: 'March',
-        apr: 'April',
-        may: 'May',
-        jun: 'June',
-        jul: 'July',
-        aug: 'August',
-        sep: 'September',
-        oct: 'October',
-        nov: 'November',
-        dec: 'December',
-      };
-      const l = mmStr.toLowerCase().substring(0, 3);
-      const fullLabel = fullMonths[l] || mmStr;
+      const fullLabel = normalizeMonthName(mmStr);
 
       if (!map.has(yy)) {
         const yGroup = yearlyGroups.find((g) => g.year === yy);
