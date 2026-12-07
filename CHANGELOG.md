@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/zelenia-labs/marble-finances/compare/v2.0.1...v2.1.0) (2026-12-07)
+
+
+### Features
+
+* **pages:** add github pages deployment and update readme ([#31](https://github.com/zelenia-labs/marble-finances/issues/31)) ([f36ceeb](https://github.com/zelenia-labs/marble-finances/commit/f36ceeba900140fcb5e50b5065491e736bbdbc83))
+
 ## [2.0.1](https://github.com/zelenia-labs/marble-finances/compare/v2.0.0...v2.0.1) (2026-12-07)
 
 
