@@ -1,18 +1,13 @@
-# 🚀 Backlog & Ideas
+# Backlog & Ideas
 
-## 🐛 Bugs
+## Backlog
 
-_No open bugs._
+- [ ] Redesign the wizard widget for importing a JSON file (how to import a JSON file).
+- [ ] Populate the marbles with example data based on the data already in the application.
+- [ ] Add all possible visualizations that might help with personal finance decisions and monitoring.
+- [ ] Social media optimization (SEO / Open Graph / social sharing).
 
-## 💡 Features & Tech Debt
-
-_No pending items._
-
-## 🏃🏽 In Progress
-
-_No pending items._
-
-## ✅ Finished
+## Finished
 
 - [x] Breakdown the app Angular component into smaller components (`AppHeaderComponent`, `TimelinePanelComponent`, `MonthBoardComponent`, `SummaryAddonComponent`, and `MonthlyCashFlowComponent`).
 - [x] Improve the look and feel to avoid zooming too much on the months information (larger summary/cashflow/ratio typography, wider board spacing, bottom Active Month Summary dock with `Zoom In` focus action in `app.html` / `app.ts`, and updated `SummaryAddonComponent`, `MonthlyCashFlowComponent`, `MonthBoardComponent`).
