@@ -347,8 +347,14 @@ describe('PortfolioChartsModalComponent', () => {
       fixture.debugElement.query(By.css('[role="tablist"][aria-label="Portfolio visualization views"]')),
     ).toBeNull();
 
+    const slides = fixture.debugElement.queryAll(By.css('[aria-hidden]'));
+    expect(slides[0].nativeElement.inert).toBe(false);
+    expect(slides[1].nativeElement.inert).toBe(true);
+
     activeChartIndexSignal.set(1);
     fixture.detectChanges();
     expect(component.activeIndex()).toBe(1);
+    expect(slides[0].nativeElement.inert).toBe(true);
+    expect(slides[1].nativeElement.inert).toBe(false);
   });
 });
