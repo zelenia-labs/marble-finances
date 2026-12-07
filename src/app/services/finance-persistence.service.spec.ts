@@ -341,11 +341,20 @@ describe('FinancePersistenceService', () => {
   });
 
   describe('storage quota resilience', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
     it('should not throw when localStorage or sessionStorage setItem throws QuotaExceededError', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new DOMException('QuotaExceededError', 'QuotaExceededError');
-      });
+      const failingStorage = {
+        setItem: () => {
+          throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+        },
+      };
+      vi.stubGlobal('localStorage', failingStorage);
+      vi.stubGlobal('sessionStorage', failingStorage);
 
       expect(() => service.saveMainState({ months: [] })).not.toThrow();
       expect(() => service.saveChangelog([])).not.toThrow();

@@ -90,6 +90,11 @@ test.describe('Month Management & Asset Creation', () => {
     await expect(timelineBtn).toHaveAttribute('aria-expanded', 'false');
 
     const firstBoard = portfolio.firstMonthBoard();
+    const lockToggle = firstBoard.getByTestId('month-lock-toggle');
+    await expect(lockToggle).toHaveAttribute('aria-pressed', 'false');
+    await lockToggle.click();
+    await expect(lockToggle).toHaveAttribute('aria-pressed', 'true');
+
     const firstPill = firstBoard.locator('app-asset-category [role="button"]').first();
     await expect(firstPill).toBeInViewport();
     await firstPill.click();

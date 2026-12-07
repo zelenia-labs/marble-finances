@@ -4,13 +4,17 @@
   @for (el of allElements(); track el.id; let idx = $index) {
   @switch (el.type) {
   @case ('viginti') {
-  <g data-type="viginti" class="interactive-element cursor-pointer group transition-transform active:scale-95"
-    role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
-    [attr.aria-label]="'Set value to ' + formatUSD(400 * (el.blockIndex! + 1))"
+  <g data-type="viginti" class="group transition-transform"
+    [class.interactive-element]="!readOnly()"
+    [class.cursor-pointer]="!readOnly()"
+    [class.active:scale-95]="!readOnly()"
+    [attr.role]="readOnly() ? null : 'button'" [attr.tabindex]="readOnly() ? null : 0"
+    (mousedown)="!readOnly() && $event.stopPropagation()"
+    [attr.aria-label]="readOnly() ? null : 'Set value to ' + formatUSD(400 * (el.blockIndex! + 1))"
     (click)="onBlockClick(400 * (el.blockIndex! + 1) - 1)"
     (keydown.enter)="onBlockClick(400 * (el.blockIndex! + 1) - 1)"
-    (keydown.space)="$event.preventDefault(); onBlockClick(400 * (el.blockIndex! + 1) - 1)"
-    (mouseenter)="showTooltip($event, formatUSD(400 * (el.blockIndex! + 1)))" (mouseleave)="hideTooltip()">
+    (keydown.space)="!readOnly() && $event.preventDefault(); onBlockClick(400 * (el.blockIndex! + 1) - 1)"
+    (mouseenter)="!readOnly() && showTooltip($event, formatUSD(400 * (el.blockIndex! + 1)))" (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="8"
       [attr.fill]="colorPropsFull().val" />
 
@@ -25,13 +29,17 @@
   </g>
   }
   @case ('deca') {
-  <g data-type="deca" class="interactive-element cursor-pointer group transition-transform active:scale-95"
-    role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
-    [attr.aria-label]="'Set value to ' + formatUSD(100 * (el.blockIndex! + 1) + vigintiMarbleBlocksCount() * 400)"
+  <g data-type="deca" class="group transition-transform"
+    [class.interactive-element]="!readOnly()"
+    [class.cursor-pointer]="!readOnly()"
+    [class.active:scale-95]="!readOnly()"
+    [attr.role]="readOnly() ? null : 'button'" [attr.tabindex]="readOnly() ? null : 0"
+    (mousedown)="!readOnly() && $event.stopPropagation()"
+    [attr.aria-label]="readOnly() ? null : 'Set value to ' + formatUSD(100 * (el.blockIndex! + 1) + vigintiMarbleBlocksCount() * 400)"
     (click)="onBlockClick(100 * (el.blockIndex! + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
     (keydown.enter)="onBlockClick(100 * (el.blockIndex! + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
-    (keydown.space)="$event.preventDefault(); onBlockClick(100 * (el.blockIndex! + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
-    (mouseenter)="showTooltip($event, formatUSD(100 * (el.blockIndex! + 1) + vigintiMarbleBlocksCount() * 400))"
+    (keydown.space)="!readOnly() && $event.preventDefault(); onBlockClick(100 * (el.blockIndex! + 1) - 1 + vigintiMarbleBlocksCount() * 400)"
+    (mouseenter)="!readOnly() && showTooltip($event, formatUSD(100 * (el.blockIndex! + 1) + vigintiMarbleBlocksCount() * 400))"
     (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="6"
       [attr.fill]="colorPropsFull().val" />
@@ -47,13 +55,17 @@
   </g>
   }
   @case ('penta') {
-  <g data-type="penta" class="interactive-element cursor-pointer group transition-transform active:scale-95"
-    role="button" tabindex="0" (mousedown)="$event.stopPropagation()"
-    [attr.aria-label]="'Set value to ' + formatUSD(currentAccounted() + (el.blockIndex! + 1) * pageSize())"
+  <g data-type="penta" class="group transition-transform"
+    [class.interactive-element]="!readOnly()"
+    [class.cursor-pointer]="!readOnly()"
+    [class.active:scale-95]="!readOnly()"
+    [attr.role]="readOnly() ? null : 'button'" [attr.tabindex]="readOnly() ? null : 0"
+    (mousedown)="!readOnly() && $event.stopPropagation()"
+    [attr.aria-label]="readOnly() ? null : 'Set value to ' + formatUSD(currentAccounted() + (el.blockIndex! + 1) * pageSize())"
     (click)="onBlockClick(currentAccounted() + (el.blockIndex! + 1) * pageSize() - 1)"
     (keydown.enter)="onBlockClick(currentAccounted() + (el.blockIndex! + 1) * pageSize() - 1)"
-    (keydown.space)="$event.preventDefault(); onBlockClick(currentAccounted() + (el.blockIndex! + 1) * pageSize() - 1)"
-    (mouseenter)="showTooltip($event, formatUSD(currentAccounted() + (el.blockIndex! + 1) * pageSize()))"
+    (keydown.space)="!readOnly() && $event.preventDefault(); onBlockClick(currentAccounted() + (el.blockIndex! + 1) * pageSize() - 1)"
+    (mouseenter)="!readOnly() && showTooltip($event, formatUSD(currentAccounted() + (el.blockIndex! + 1) * pageSize()))"
     (mouseleave)="hideTooltip()">
     <rect [attr.x]="el.x" [attr.y]="el.y" [attr.width]="el.width" [attr.height]="el.height" rx="4"
       [attr.fill]="colorPropsFull().val" />
@@ -71,13 +83,13 @@
   @case ('grid') {
   <g data-type="grid" (mouseleave)="onGridLeave()">
     @for (slot of gridSlots(); track slot.idx) {
-    <g class="interactive-element cursor-pointer group" [attr.transform]="'translate(' + el.x + ',' + el.y + ')'"
-      role="button" tabindex="0"
-      [attr.aria-label]="'Set value to ' + formatUSD(slot.baseValue + slot.idx + 1)"
-      (mouseenter)="
-                        onSlotEnter($event, slot);
-                        showTooltip($event, formatUSD(getHoverValue($event, slot)))
-                      " (mousemove)="onSlotMouseMove($event, slot)" (mousedown)="$event.stopPropagation()"
+    <g class="group"
+      [class.interactive-element]="!readOnly()"
+      [class.cursor-pointer]="!readOnly()"
+      [attr.transform]="'translate(' + el.x + ',' + el.y + ')'"
+      [attr.role]="readOnly() ? null : 'button'" [attr.tabindex]="readOnly() ? null : 0"
+      [attr.aria-label]="readOnly() ? null : 'Set value to ' + formatUSD(slot.baseValue + slot.idx + 1)"
+      (mouseenter)="onSlotMouseEnter($event, slot)" (mousemove)="onSlotMouseMove($event, slot)" (mousedown)="!readOnly() && $event.stopPropagation()"
       (click)="onSlotClick($event, slot)" (keydown.enter)="onSlotClick($event, slot)"
       (mouseleave)="onGridLeave(); hideTooltip()">
       <rect [attr.x]="slot.x" [attr.y]="slot.y" width="28" height="28" rx="2" [attr.fill]="getSlotFill(slot)"

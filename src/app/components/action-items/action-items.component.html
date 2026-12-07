@@ -7,9 +7,11 @@
       <span class="text-xl" aria-hidden="true">💡</span>
       <h2 class="text-[20px] font-black text-slate tracking-normal">Action Items</h2>
     </div>
-    <button type="button" (click)="addAction()"
-      class="px-3 py-1.5 absolute right-8 top-8 rounded-full text-[11px] font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
-      aria-label="Add action item">+ Add</button>
+    @if (!isLocked()) {
+      <button type="button" (click)="addAction()"
+        class="px-3 py-1.5 absolute right-8 top-8 rounded-full text-[11px] font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
+        aria-label="Add action item">+ Add</button>
+    }
   </div>
 
   <div class="space-y-4">
@@ -17,22 +19,32 @@
     <div class="space-y-4">
       @for (item of sortedActionItems().incomplete; track item.id) {
       <div class="flex items-center gap-3 relative">
-        <button type="button" role="checkbox" [attr.aria-checked]="false" (click)="store.toggleActionItem(monthIndex(), item.id)"
+        <button type="button" role="checkbox" [attr.aria-checked]="false" [disabled]="isLocked()"
+          (click)="!isLocked() && store.toggleActionItem(monthIndex(), item.id)"
           [attr.aria-label]="'Status: ' + item.label"
-          class="-m-2 p-2 shrink-0 flex items-center justify-center interactive-element transition-all group/check">
+          class="-m-2 p-2 shrink-0 flex items-center justify-center transition-all group/check"
+          [class.interactive-element]="!isLocked()"
+          [class.cursor-default]="isLocked()">
           <span
-            class="w-6 h-6 rounded border-2 border-sky-600 flex items-center justify-center transition-all group-hover/check:border-sky-700 bg-white"></span>
+            class="w-6 h-6 rounded border-2 border-sky-600 flex items-center justify-center transition-all bg-white"
+            [class.group-hover/check:border-sky-700]="!isLocked()"></span>
         </button>
 
         <div class="flex-1 min-w-0 relative">
-          <span #todoLabel contenteditable="true"
-            class="text-[13px] font-medium text-[#314158] leading-relaxed outline-none border-b border-transparent focus:border-slate/30 block w-full interactive-element"
-            [innerText]="item.label" (click)="openMenu($event, item.id)" (blur)="updateLabel(item.id, $event)"
-            (keydown.enter)="$event.preventDefault(); blurElement($event)"
-            (mousedown)="$event.stopPropagation()"></span>
+          @if (!isLocked()) {
+            <span #todoLabel contenteditable="true"
+              class="text-[13px] font-medium text-[#314158] leading-relaxed outline-none border-b border-transparent focus:border-slate/30 block w-full interactive-element"
+              [innerText]="item.label" (click)="openMenu($event, item.id)" (blur)="updateLabel(item.id, $event)"
+              (keydown.enter)="$event.preventDefault(); blurElement($event)"
+              (mousedown)="$event.stopPropagation()"></span>
+          } @else {
+            <span
+              class="text-[13px] font-medium text-[#314158] leading-relaxed block w-full"
+              [innerText]="item.label"></span>
+          }
 
           <!-- Delete menu anchored below the row, at click's X position -->
-          @if (menuItemId() === item.id) {
+          @if (!isLocked() && menuItemId() === item.id) {
           <div
             class="absolute top-full mt-1 bg-white border border-gray-100 rounded-lg shadow-md px-1 py-0.5 z-999 interactive-element"
             tabindex="-1"
@@ -57,9 +69,12 @@
     <div class="space-y-4 opacity-60">
       @for (item of sortedActionItems().completed; track item.id) {
       <div class="flex items-center gap-3 relative">
-        <button type="button" role="checkbox" [attr.aria-checked]="true" (click)="store.toggleActionItem(monthIndex(), item.id)"
+        <button type="button" role="checkbox" [attr.aria-checked]="true" [disabled]="isLocked()"
+          (click)="!isLocked() && store.toggleActionItem(monthIndex(), item.id)"
           [attr.aria-label]="'Status: ' + item.label"
-          class="-m-2 p-2 shrink-0 flex items-center justify-center interactive-element transition-all">
+          class="-m-2 p-2 shrink-0 flex items-center justify-center transition-all"
+          [class.interactive-element]="!isLocked()"
+          [class.cursor-default]="isLocked()">
           <span class="w-6 h-6 rounded border-2 border-sky-600/40 bg-sky-500/5 flex items-center justify-center">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="text-sky-600/60" stroke-width="4"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -69,13 +84,19 @@
         </button>
 
         <div class="flex-1 min-w-0 relative">
-          <span contenteditable="true"
-            class="text-[13px] font-medium text-[#314158]/60 leading-relaxed outline-none border-b border-transparent focus:border-slate/30 block w-full line-through interactive-element"
-            [innerText]="item.label" (click)="openMenu($event, item.id)" (blur)="updateLabel(item.id, $event)"
-            (keydown.enter)="$event.preventDefault(); blurElement($event)"
-            (mousedown)="$event.stopPropagation()"></span>
+          @if (!isLocked()) {
+            <span contenteditable="true"
+              class="text-[13px] font-medium text-[#314158]/60 leading-relaxed outline-none border-b border-transparent focus:border-slate/30 block w-full line-through interactive-element"
+              [innerText]="item.label" (click)="openMenu($event, item.id)" (blur)="updateLabel(item.id, $event)"
+              (keydown.enter)="$event.preventDefault(); blurElement($event)"
+              (mousedown)="$event.stopPropagation()"></span>
+          } @else {
+            <span
+              class="text-[13px] font-medium text-[#314158]/60 leading-relaxed block w-full line-through"
+              [innerText]="item.label"></span>
+          }
 
-          @if (menuItemId() === item.id) {
+          @if (!isLocked() && menuItemId() === item.id) {
           <div
             class="absolute top-full mt-1 bg-white border border-gray-100 rounded-lg shadow-md px-1 py-0.5 z-999 interactive-element"
             tabindex="-1"

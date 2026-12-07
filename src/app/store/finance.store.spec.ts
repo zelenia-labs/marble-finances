@@ -229,6 +229,36 @@ describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
     expect(store.hasUnsavedChanges()).toBe(false);
     expect(store.months()).toEqual([]);
   });
+
+  it('should detect true divergence via baseline hash and clear hasUnsavedChanges when edits return to baseline', () => {
+    expect(store.hasUnsavedChanges()).toBe(false);
+    const originalMultiplier = store.marbleMultiplier();
+
+    store.setMarbleMultiplier(originalMultiplier + 500);
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.setMarbleMultiplier(originalMultiplier);
+    expect(store.hasUnsavedChanges()).toBe(false);
+
+    const originalVal = store.months()[0].assetCategories[0].assets[0].val;
+    store.executeForwardAction({
+      type: 'assetAmount',
+      monthIdx: 0,
+      idx: 0,
+      subIdx: 0,
+      value: originalVal + 10,
+    });
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.executeForwardAction({
+      type: 'assetAmount',
+      monthIdx: 0,
+      idx: 0,
+      subIdx: 0,
+      value: originalVal,
+    });
+    expect(store.hasUnsavedChanges()).toBe(false);
+  });
 });
 
 describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
@@ -260,7 +290,8 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
   it('should format human-readable USD amounts accurately across scales', () => {
     expect(formatHumanUSD(0.5, 1000)).toBe('$500');
     expect(formatHumanUSD(25, 1000)).toBe('$25K');
-    expect(formatHumanUSD(2.99, 1000)).toBe('$3.0K');
+    expect(formatHumanUSD(2.99, 1000)).toBe('$2.99K');
+    expect(formatHumanUSD(5.37, 1000)).toBe('$5.37K');
     expect(formatHumanUSD(1500, 1000)).toBe('$1.5M');
   });
 
@@ -321,5 +352,89 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
     expect(store.months()[0].date).toBe('June 2026');
     expect(store.marbleMultiplier()).toBe(500);
     expect(store.isImportModalOpen()).toBe(false);
+  });
+
+  it('should clamp confirmAddFlow amounts so Monthly Flow does not exceed netMonthly', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'jan_2026',
+          date: 'January 2026',
+          grossAnnual: '316.5',
+          netAnnual: '213',
+          netMonthly: '17.75',
+          flow: [
+            {
+              id: 'f1',
+              label: 'Housing',
+              val: 14,
+              color: 'bg-flowExpense',
+              type: 'fixed',
+              parentCategory: 'expense',
+            },
+          ],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+    });
+    store.openAddFlowModal(0, 'savings');
+    store.confirmAddFlow('Savings Yoly', 8, 'general', 'savings');
+
+    expect(store.months()[0].flow.length).toBe(2);
+    expect(store.months()[0].flow[1].val).toBe(3.75);
+  });
+
+  it('should lock past months by default, allow temporary unlock/re-lock, and reset on portfolio changes', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'm_past',
+          date: 'October 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+        {
+          id: 'm_latest',
+          date: 'December 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+    });
+
+    expect(store.isPastMonth(0)).toBe(true);
+    expect(store.isPastMonth(1)).toBe(false);
+    expect(store.isMonthLocked(0)).toBe(true);
+    expect(store.isMonthLocked(1)).toBe(false);
+
+    store.toggleMonthLock(0);
+    expect(store.isMonthLocked(0)).toBe(false);
+    expect(store.unlockedMonthIds()).toEqual(['m_past']);
+
+    store.setActiveMenuId('menu_sub_0_0_0');
+    store.toggleMonthLock(0);
+    expect(store.isMonthLocked(0)).toBe(true);
+    expect(store.unlockedMonthIds()).toEqual([]);
+    expect(store.activeMenuId()).toBeNull();
+
+    // Toggling the latest month is a no-op
+    store.toggleMonthLock(1);
+    expect(store.isMonthLocked(1)).toBe(false);
+    expect(store.unlockedMonthIds()).toEqual([]);
+
+    // Unlocks are cleared on unload / fresh / import
+    store.toggleMonthLock(0);
+    expect(store.unlockedMonthIds()).toEqual(['m_past']);
+    store.unloadData();
+    expect(store.unlockedMonthIds()).toEqual([]);
   });
 });

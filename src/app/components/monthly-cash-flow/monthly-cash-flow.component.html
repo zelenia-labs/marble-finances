@@ -3,16 +3,127 @@
     Monthly Flow
   </h2>
 
+  <!-- NET MONTHLY INCOME (SOURCE OF TRUTH) -->
+  <div class="w-full bg-white rounded-[32px] p-7 mb-[14px] border border-blue-100/20" data-testid="net-monthly-card">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-[13px] font-black uppercase text-slate/90 tracking-widest">
+        Net Monthly Income
+      </h3>
+      <span
+        [attr.contenteditable]="isLocked() ? null : 'true'"
+        [attr.role]="isLocked() ? null : 'textbox'"
+        [attr.tabindex]="isLocked() ? null : 0"
+        aria-label="Net Monthly Income"
+        data-testid="net-monthly-input"
+        (blur)="updateNetMonthlyFromInput($event)"
+        (keydown.enter)="blurElement($event)"
+        (focus)="selectAll($event)"
+        (mousedown)="$event.stopPropagation()"
+        class="text-[20px] font-black tracking-tight outline-none border-b border-transparent focus:border-slate/40"
+        [class.interactive-element]="!isLocked()"
+        style="color: #314158"
+        >{{ netMonthlyDisplay() }}</span
+      >
+    </div>
+
+    @if (flowBudget().hasBudgetLimit) {
+      <div
+        class="h-[8px] w-full flex rounded-full bg-gray-100 overflow-hidden mt-4 mb-3 relative"
+        data-testid="net-monthly-progress-bar"
+      >
+        <div
+          [class]="
+            (flowBudget().isOverBudget ? 'bg-rose-500/80' : 'bg-slate-500/80') +
+            ' h-full shrink-0 transition-all duration-200'
+          "
+          [style.width.%]="flowBudget().allocatedPct"
+        ></div>
+        @if (flowBudget().allocatedPct > 0 && flowBudget().allocatedPct < 100) {
+          <div class="bg-white h-full w-1 shrink-0"></div>
+        }
+      </div>
+
+      <div class="flex items-center justify-between text-[12px] font-bold">
+        <span class="text-slate-600">
+          Allocated:
+          <strong class="font-black text-[#314158]">{{
+            formatExactUSD(flowBudget().allocatedTotal)
+          }}</strong>
+        </span>
+        <span
+          data-testid="net-monthly-remaining"
+          [class]="flowBudget().remaining >= 0 ? 'text-emerald-700' : 'text-rose-700'"
+        >
+          {{ flowBudget().remaining >= 0 ? 'Remaining:' : 'Over budget:' }}
+          <strong class="font-black">{{
+            formatExactUSD(remainingAbs())
+          }}</strong>
+        </span>
+      </div>
+    } @else {
+      <p class="mt-2 text-[11px] font-medium text-slate-500" data-testid="net-monthly-unrestricted">
+        @if (flowBudget().isNotApplicable) {
+          N/A — Monthly Flow cap disabled; expenses and savings remain unrestricted.
+        } @else {
+          Set Net Monthly Income (or N/A) to cap Monthly Flow &amp; track remaining savings.
+        }
+      </p>
+    }
+
+    <!-- RATIO BLOCK: SAVINGS vs EXPENSES -->
+    <div
+      class="flex flex-col items-center mt-5 pt-5 border-t border-gray-100"
+      data-testid="savings-expenses-ratio"
+    >
+      <div class="flex justify-between w-full mb-1.5">
+        <h4 class="text-[12px] font-black uppercase text-slate-500 tracking-widest">
+          Savings
+        </h4>
+        <h4 class="text-[12px] font-black uppercase text-slate-500 tracking-widest">
+          Expenses
+        </h4>
+      </div>
+      <div class="h-[8px] w-full flex rounded-full overflow-hidden mb-2 relative">
+        <div
+          class="bg-flow-blue/80 h-full shrink-0"
+          [style.width.%]="expenseSavingsRatio().savingsPct"
+        ></div>
+        <div class="bg-white h-full w-1 shrink-0"></div>
+        <div class="bg-flow-orange/80 h-full flex-1"></div>
+      </div>
+      <div class="flex justify-between w-full">
+        <span class="text-[15px] font-black text-[#314158] leading-none">{{
+          formatRatio(expenseSavingsRatio().savingsPct)
+        }}</span>
+        <span class="text-[15px] font-black text-[#314158] leading-none">{{
+          formatRatio(expenseSavingsRatio().expensesPct)
+        }}</span>
+      </div>
+    </div>
+
+    @if (budgetCapNotice()) {
+      <p
+        role="status"
+        data-testid="budget-cap-notice"
+        class="mt-3 text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl"
+      >
+        {{ budgetCapNotice() }}
+      </p>
+    }
+  </div>
+
   <!-- EXPENSES SECTION -->
   <div class="w-full bg-white rounded-[32px] p-8 mb-[14px] border border-blue-100/20">
     <div class="flex items-center justify-between mb-8">
       <h3 class="text-[13px] font-black uppercase text-slate/90 tracking-widest">Expenses</h3>
-      <button
-        (click)="store.openAddFlowModal(monthIndex(), 'expense')"
-        class="px-3 py-1.5 -mr-3 rounded-full text-[11px] font-bold text-gray-600 hover:text-slate hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
-      >
-        + Add
-      </button>
+      @if (!isLocked()) {
+        <button
+          (click)="store.openAddFlowModal(monthIndex(), 'expense')"
+          class="px-3 py-1.5 -mr-3 rounded-full text-[11px] font-bold text-gray-600 hover:text-slate hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
+        >
+          + Add
+        </button>
+      }
     </div>
 
     @for (grp of expenseGroups(); track grp.label) {
@@ -30,60 +141,72 @@
           @for (item of grp.items; track item.id) {
             <div class="flex flex-col items-start w-fit">
               <div class="flex items-baseline gap-1.5 mb-1 relative">
-                <div
-                  class="interactive-element cursor-pointer relative"
-                  tabindex="0"
-                  role="button"
-                  aria-label="Toggle item menu"
-                  (click)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
-                  (keydown.enter)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
-                >
+                @if (!isLocked()) {
+                  <div
+                    class="interactive-element cursor-pointer relative"
+                    tabindex="0"
+                    role="button"
+                    aria-label="Toggle item menu"
+                    (click)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
+                    (keydown.enter)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
+                  >
+                    <span
+                      contenteditable="true"
+                      class="text-[15px] font-bold tracking-normal outline-none border-b border-transparent focus:border-slate/30"
+                      style="color: #314158"
+                      [innerText]="item.label"
+                      (blur)="updateFlowLabel(item.originalIndex, $event, item.label)"
+                      (keydown.enter)="blurElement($event)"
+                      (mousedown)="$event.stopPropagation()"
+                    ></span>
+
+                    <!-- Menu Modal -->
+                    <div
+                      class="absolute bottom-full mb-1 left-0 bg-white shadow-lg border border-gray-100 rounded-md px-2 py-1 flex z-60 transition-all duration-200"
+                      tabindex="-1"
+                      [class.opacity-0]="store.activeMenuId() !== 'menu_flow_' + item.originalIndex"
+                      [class.pointer-events-none]="
+                        store.activeMenuId() !== 'menu_flow_' + item.originalIndex
+                      "
+                      [class.translate-y-1]="
+                        store.activeMenuId() !== 'menu_flow_' + item.originalIndex
+                      "
+                      [class.opacity-100]="store.activeMenuId() === 'menu_flow_' + item.originalIndex"
+                      [class.translate-y-0]="
+                        store.activeMenuId() === 'menu_flow_' + item.originalIndex
+                      "
+                      (click)="$event.stopPropagation()"
+                      (keydown)="$event.stopPropagation()"
+                    >
+                      <button
+                        (click)="promptDeleteFlow(item.originalIndex)"
+                        class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <span class="text-[15px] font-bold tracking-normal" style="color: #314158">{{
+                    item.label
+                  }}</span>
+                }
+                @if (!isLocked()) {
                   <span
                     contenteditable="true"
-                    class="text-[15px] font-bold tracking-normal outline-none border-b border-transparent focus:border-slate/30"
-                    style="color: #314158"
-                    [innerText]="item.label"
-                    (blur)="updateFlowLabel(item.originalIndex, $event, item.label)"
+                    (blur)="updateAmountFromInput(item.originalIndex, $event, item.val)"
                     (keydown.enter)="blurElement($event)"
+                    (focus)="selectAll($event)"
                     (mousedown)="$event.stopPropagation()"
-                  ></span>
-
-                  <!-- Menu Modal -->
-                  <div
-                    class="absolute bottom-full mb-1 left-0 bg-white shadow-lg border border-gray-100 rounded-md px-2 py-1 flex z-60 transition-all duration-200"
-                    tabindex="-1"
-                    [class.opacity-0]="store.activeMenuId() !== 'menu_flow_' + item.originalIndex"
-                    [class.pointer-events-none]="
-                      store.activeMenuId() !== 'menu_flow_' + item.originalIndex
-                    "
-                    [class.translate-y-1]="
-                      store.activeMenuId() !== 'menu_flow_' + item.originalIndex
-                    "
-                    [class.opacity-100]="store.activeMenuId() === 'menu_flow_' + item.originalIndex"
-                    [class.translate-y-0]="
-                      store.activeMenuId() === 'menu_flow_' + item.originalIndex
-                    "
-                    (click)="$event.stopPropagation()"
-                    (keydown)="$event.stopPropagation()"
+                    class="text-[15px] font-black tracking-normal outline-none border-b border-transparent focus:border-slate/30 interactive-element"
+                    style="color: #314158"
+                    >{{ formatUSD(item.val) }}</span
                   >
-                    <button
-                      (click)="promptDeleteFlow(item.originalIndex)"
-                      class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-                <span
-                  contenteditable="true"
-                  (blur)="updateAmountFromInput(item.originalIndex, $event, item.val)"
-                  (keydown.enter)="blurElement($event)"
-                  (focus)="selectAll($event)"
-                  (mousedown)="$event.stopPropagation()"
-                  class="text-[15px] font-black tracking-normal outline-none border-b border-transparent focus:border-slate/30 interactive-element"
-                  style="color: #314158"
-                  >{{ formatUSD(item.val) }}</span
-                >
+                } @else {
+                  <span class="text-[15px] font-black tracking-normal" style="color: #314158">{{
+                    formatUSD(item.val)
+                  }}</span>
+                }
               </div>
               <app-marble-stack
                 [val]="item.val"
@@ -92,6 +215,7 @@
                 [maxTier]="'penta'"
                 [useThresholdRounding]="true"
                 [size]="store.flowGridSize()"
+                [readOnly]="isLocked()"
                 (amountChanged)="updateAmount(item.originalIndex, $event)"
               />
             </div>
@@ -113,14 +237,28 @@
 
   <!-- SAVINGS SECTION -->
   <div class="w-full bg-white rounded-[32px] p-8 border border-blue-100/20">
-    <div class="flex items-center justify-between mb-8">
+    <div class="flex items-center justify-between gap-2 mb-8">
       <h3 class="text-[13px] font-black uppercase text-slate/90 tracking-widest">Savings</h3>
-      <button
-        (click)="store.openAddFlowModal(monthIndex(), 'savings')"
-        class="px-3 py-1.5 -mr-3 rounded-full text-[11px] font-bold text-gray-600 hover:text-slate hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
-      >
-        + Add
-      </button>
+      @if (!isLocked()) {
+        <div class="flex items-center gap-2">
+          @if (flowBudget().hasBudgetLimit && flowBudget().remaining > 0) {
+            <button
+              type="button"
+              data-testid="fill-remaining-btn"
+              (click)="fillRemainingToSavings()"
+              class="px-3 py-1.5 rounded-full text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-all whitespace-nowrap interactive-element"
+            >
+              + Fill Remaining
+            </button>
+          }
+          <button
+            (click)="store.openAddFlowModal(monthIndex(), 'savings')"
+            class="px-3 py-1.5 -mr-3 rounded-full text-[11px] font-bold text-gray-600 hover:text-slate hover:bg-slate-400/15 transition-all whitespace-nowrap interactive-element"
+          >
+            + Add
+          </button>
+        </div>
+      }
     </div>
 
     @for (grp of savingsGroups(); track grp.label) {
@@ -138,60 +276,72 @@
           @for (item of grp.items; track item.id) {
             <div class="flex flex-col items-start w-fit">
               <div class="flex items-baseline gap-1.5 mb-1 relative">
-                <div
-                  class="interactive-element cursor-pointer relative"
-                  tabindex="0"
-                  role="button"
-                  aria-label="Toggle item menu"
-                  (click)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
-                  (keydown.enter)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
-                >
+                @if (!isLocked()) {
+                  <div
+                    class="interactive-element cursor-pointer relative"
+                    tabindex="0"
+                    role="button"
+                    aria-label="Toggle item menu"
+                    (click)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
+                    (keydown.enter)="toggleMenu($event, 'menu_flow_' + item.originalIndex)"
+                  >
+                    <span
+                      contenteditable="true"
+                      class="text-[15px] font-bold tracking-normal outline-none border-b border-transparent focus:border-slate/30"
+                      style="color: #314158"
+                      [innerText]="item.label"
+                      (blur)="updateFlowLabel(item.originalIndex, $event, item.label)"
+                      (keydown.enter)="blurElement($event)"
+                      (mousedown)="$event.stopPropagation()"
+                    ></span>
+
+                    <!-- Menu Modal -->
+                    <div
+                      class="absolute bottom-full mb-1 left-0 bg-white shadow-lg border border-gray-100 rounded-md px-2 py-1 flex z-60 transition-all duration-200"
+                      tabindex="-1"
+                      [class.opacity-0]="store.activeMenuId() !== 'menu_flow_' + item.originalIndex"
+                      [class.pointer-events-none]="
+                        store.activeMenuId() !== 'menu_flow_' + item.originalIndex
+                      "
+                      [class.translate-y-1]="
+                        store.activeMenuId() !== 'menu_flow_' + item.originalIndex
+                      "
+                      [class.opacity-100]="store.activeMenuId() === 'menu_flow_' + item.originalIndex"
+                      [class.translate-y-0]="
+                        store.activeMenuId() === 'menu_flow_' + item.originalIndex
+                      "
+                      (click)="$event.stopPropagation()"
+                      (keydown)="$event.stopPropagation()"
+                    >
+                      <button
+                        (click)="promptDeleteFlow(item.originalIndex)"
+                        class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <span class="text-[15px] font-bold tracking-normal" style="color: #314158">{{
+                    item.label
+                  }}</span>
+                }
+                @if (!isLocked()) {
                   <span
                     contenteditable="true"
-                    class="text-[15px] font-bold tracking-normal outline-none border-b border-transparent focus:border-slate/30"
-                    style="color: #314158"
-                    [innerText]="item.label"
-                    (blur)="updateFlowLabel(item.originalIndex, $event, item.label)"
+                    (blur)="updateAmountFromInput(item.originalIndex, $event, item.val)"
                     (keydown.enter)="blurElement($event)"
+                    (focus)="selectAll($event)"
                     (mousedown)="$event.stopPropagation()"
-                  ></span>
-
-                  <!-- Menu Modal -->
-                  <div
-                    class="absolute bottom-full mb-1 left-0 bg-white shadow-lg border border-gray-100 rounded-md px-2 py-1 flex z-60 transition-all duration-200"
-                    tabindex="-1"
-                    [class.opacity-0]="store.activeMenuId() !== 'menu_flow_' + item.originalIndex"
-                    [class.pointer-events-none]="
-                      store.activeMenuId() !== 'menu_flow_' + item.originalIndex
-                    "
-                    [class.translate-y-1]="
-                      store.activeMenuId() !== 'menu_flow_' + item.originalIndex
-                    "
-                    [class.opacity-100]="store.activeMenuId() === 'menu_flow_' + item.originalIndex"
-                    [class.translate-y-0]="
-                      store.activeMenuId() === 'menu_flow_' + item.originalIndex
-                    "
-                    (click)="$event.stopPropagation()"
-                    (keydown)="$event.stopPropagation()"
+                    class="text-[15px] font-black tracking-normal outline-none border-b border-transparent focus:border-slate/30 interactive-element"
+                    style="color: #314158"
+                    >{{ formatUSD(item.val) }}</span
                   >
-                    <button
-                      (click)="promptDeleteFlow(item.originalIndex)"
-                      class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-                <span
-                  contenteditable="true"
-                  (blur)="updateAmountFromInput(item.originalIndex, $event, item.val)"
-                  (keydown.enter)="blurElement($event)"
-                  (focus)="selectAll($event)"
-                  (mousedown)="$event.stopPropagation()"
-                  class="text-[15px] font-black tracking-normal outline-none border-b border-transparent focus:border-slate/30 interactive-element"
-                  style="color: #314158"
-                  >{{ formatUSD(item.val) }}</span
-                >
+                } @else {
+                  <span class="text-[15px] font-black tracking-normal" style="color: #314158">{{
+                    formatUSD(item.val)
+                  }}</span>
+                }
               </div>
               <app-marble-stack
                 [val]="item.val"
@@ -200,6 +350,7 @@
                 [maxTier]="'penta'"
                 [useThresholdRounding]="true"
                 [size]="store.flowGridSize()"
+                [readOnly]="isLocked()"
                 (amountChanged)="updateAmount(item.originalIndex, $event)"
               />
             </div>

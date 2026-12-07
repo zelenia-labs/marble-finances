@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { AssetCategory, CashFlowItem, MonthRecord } from '../store/finance.store';
 import { TAILWIND_COLOR_MAP } from '../utils/color.util';
-import { formatFullMonthDate } from '../utils/date-format.util';
+import { buildContinuousTimeline, interpolateSeriesAcrossGaps } from '../utils/chart-timeline.util';
 
 export interface MonthStats {
   mtm: number;
@@ -40,6 +40,125 @@ export interface ComparisonMetrics {
   categories: ComparisonCategoryMetric[];
   netWorthDiff: number;
   netWorthGrowthPct: number | null;
+}
+
+export interface MonthlyFlowBudget {
+  netMonthly: number;
+  expensesTotal: number;
+  savingsTotal: number;
+  allocatedTotal: number;
+  remaining: number;
+  availableForSavings: number;
+  hasBudgetLimit: boolean;
+  isNotApplicable: boolean;
+  isOverBudget: boolean;
+  allocatedPct: number;
+}
+
+export interface FlowClampResult {
+  clampedVal: number;
+  maxAllowed: number;
+  wasClamped: boolean;
+}
+
+function roundMarbles(val: number): number {
+  return Math.round((val + Number.EPSILON) * 10000) / 10000;
+}
+
+/**
+ * Returns true when a month explicitly marks Net Monthly Income as unavailable ("NA" / "N/A").
+ */
+export function isNetMonthlyNotApplicable(netMonthlyRaw: string | undefined | null): boolean {
+  const normalized = (netMonthlyRaw ?? '').trim().toUpperCase();
+  return normalized === 'NA' || normalized === 'N/A';
+}
+
+/**
+ * Parses a month's netMonthly string into finite positive marble units (0 when unset, N/A, or invalid).
+ */
+export function parseNetMonthlyMarbles(netMonthlyRaw: string | undefined | null): number {
+  if (!netMonthlyRaw || isNetMonthlyNotApplicable(netMonthlyRaw)) return 0;
+  const parsed = parseFloat(netMonthlyRaw.trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+/**
+ * Summarizes Monthly Flow allocation (expenses + savings) against the Net Monthly Income cap.
+ */
+export function calculateMonthlyFlowBudget(
+  flow: CashFlowItem[],
+  netMonthlyRaw: string | undefined | null,
+): MonthlyFlowBudget {
+  const isNotApplicable = isNetMonthlyNotApplicable(netMonthlyRaw);
+  const netMonthly = parseNetMonthlyMarbles(netMonthlyRaw);
+  const expensesTotal = roundMarbles(
+    flow.filter((i) => i.parentCategory === 'expense').reduce((t, i) => t + i.val, 0),
+  );
+  const savingsTotal = roundMarbles(
+    flow.filter((i) => i.parentCategory === 'savings').reduce((t, i) => t + i.val, 0),
+  );
+  const allocatedTotal = roundMarbles(expensesTotal + savingsTotal);
+  const hasBudgetLimit = !isNotApplicable && netMonthly > 0;
+  const remaining = hasBudgetLimit ? roundMarbles(netMonthly - allocatedTotal) : 0;
+  const availableForSavings = hasBudgetLimit
+    ? Math.max(0, roundMarbles(netMonthly - expensesTotal))
+    : 0;
+  const isOverBudget = hasBudgetLimit && allocatedTotal - netMonthly > 1e-4;
+  const allocatedPct = hasBudgetLimit
+    ? Math.min(100, Math.max(0, (allocatedTotal / netMonthly) * 100))
+    : 0;
+
+  return {
+    netMonthly,
+    expensesTotal,
+    savingsTotal,
+    allocatedTotal,
+    remaining,
+    availableForSavings,
+    hasBudgetLimit,
+    isNotApplicable,
+    isOverBudget,
+    allocatedPct,
+  };
+}
+
+/**
+ * Clamps a candidate flow item amount so total Monthly Flow never exceeds Net Monthly Income.
+ */
+export function clampFlowAmountToBudget(
+  flow: CashFlowItem[],
+  netMonthlyRaw: string | undefined | null,
+  candidateVal: number,
+  targetIndex?: number,
+): FlowClampResult {
+  const normalizedCandidate = Number.isFinite(candidateVal)
+    ? Math.max(0, roundMarbles(candidateVal))
+    : 0;
+  const netMonthly = parseNetMonthlyMarbles(netMonthlyRaw);
+  if (netMonthly <= 0) {
+    return {
+      clampedVal: normalizedCandidate,
+      maxAllowed: Infinity,
+      wasClamped: false,
+    };
+  }
+
+  const otherTotal = roundMarbles(
+    flow.reduce((sum, item, idx) => (idx === targetIndex ? sum : sum + item.val), 0),
+  );
+  const currentVal =
+    targetIndex !== undefined && flow[targetIndex]
+      ? Math.max(0, roundMarbles(flow[targetIndex].val))
+      : 0;
+  const remainingRoom = Math.max(0, roundMarbles(netMonthly - otherTotal));
+  const maxAllowed = Math.max(remainingRoom, currentVal > remainingRoom ? currentVal : 0);
+  const clampedVal = Math.min(normalizedCandidate, maxAllowed);
+
+  return {
+    clampedVal,
+    maxAllowed,
+    wasClamped: normalizedCandidate - clampedVal > 1e-4,
+  };
 }
 
 /**
@@ -136,7 +255,9 @@ export class FinanceCalculatorService {
   }
 
   formatChartData(months: MonthRecord[]) {
-    const labels = months.map((m) => formatFullMonthDate(m.date));
+    const slots = buildContinuousTimeline(months);
+    const labels = slots.map((s) => s.fullLabel);
+    const isRecorded = slots.map((s) => s.isRecorded);
 
     const categoryMap = new Map<string, { label: string; color: string }>();
     months.forEach((m) => {
@@ -153,10 +274,12 @@ export class FinanceCalculatorService {
     });
 
     const compositionDatasets = Array.from(categoryMap.entries()).map(([key, info], i) => {
-      const data = months.map((m) => {
-        const cat = m.assetCategories.find((c) => c.label.toLowerCase().trim() === key);
+      const rawData = slots.map((s) => {
+        if (!s.monthRecord) return null;
+        const cat = s.monthRecord.assetCategories.find((c) => c.label.toLowerCase().trim() === key);
         return cat ? cat.assets.reduce((sum, a) => sum + a.val, 0) : 0;
       });
+      const data = interpolateSeriesAcrossGaps(rawData);
       return {
         label: info.label,
         data,
@@ -167,7 +290,9 @@ export class FinanceCalculatorService {
       };
     });
 
-    const totalValueData = months.map((m) => this.sumAssets(m.assetCategories));
+    const totalValueData = slots.map((s) =>
+      s.monthRecord ? this.sumAssets(s.monthRecord.assetCategories) : null,
+    );
     const totalValueDataset = [
       {
         label: 'Total Value',
@@ -176,10 +301,11 @@ export class FinanceCalculatorService {
         backgroundColor: 'rgba(16, 185, 129, 0.2)',
         tension: 0.1,
         fill: 'origin',
+        spanGaps: true,
       },
     ];
 
-    return { labels, compositionDatasets, totalValueData, totalValueDataset };
+    return { labels, isRecorded, compositionDatasets, totalValueData, totalValueDataset };
   }
 
   /**
@@ -240,6 +366,22 @@ export class FinanceCalculatorService {
       expensesPct: (expenses / total) * 100,
       savingsPct: (savings / total) * 100,
     };
+  }
+
+  calculateMonthlyFlowBudget(
+    flow: CashFlowItem[],
+    netMonthlyRaw: string | undefined | null,
+  ): MonthlyFlowBudget {
+    return calculateMonthlyFlowBudget(flow, netMonthlyRaw);
+  }
+
+  clampFlowAmountToBudget(
+    flow: CashFlowItem[],
+    netMonthlyRaw: string | undefined | null,
+    candidateVal: number,
+    targetIndex?: number,
+  ): FlowClampResult {
+    return clampFlowAmountToBudget(flow, netMonthlyRaw, candidateVal, targetIndex);
   }
 
   /**

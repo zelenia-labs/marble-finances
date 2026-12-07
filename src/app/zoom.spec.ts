@@ -21,6 +21,8 @@ describe('App Component — Zoom Functionality', () => {
     forwardTarget: ReturnType<typeof signal<null>>;
     isSettingsOpen: ReturnType<typeof signal<boolean>>;
     isChartsModalOpen: ReturnType<typeof signal<boolean>>;
+    activeChartIndex: ReturnType<typeof signal<number>>;
+    unlockedMonthIds: ReturnType<typeof signal<string[]>>;
     isCompareRibbonVisible: ReturnType<typeof signal<boolean>>;
     activeTimelineIndex: ReturnType<typeof signal<number>>;
     changelog: ReturnType<typeof signal<unknown[]>>;
@@ -44,6 +46,11 @@ describe('App Component — Zoom Functionality', () => {
     setActiveTimelineIndex: ReturnType<typeof vi.fn>;
     toggleTimeline: ReturnType<typeof vi.fn>;
     toggleHistory: ReturnType<typeof vi.fn>;
+    toggleCharts: ReturnType<typeof vi.fn>;
+    setActiveChartIndex: ReturnType<typeof vi.fn>;
+    isPastMonth: ReturnType<typeof vi.fn>;
+    isMonthLocked: ReturnType<typeof vi.fn>;
+    toggleMonthLock: ReturnType<typeof vi.fn>;
     undo: ReturnType<typeof vi.fn>;
     promptRevert: ReturnType<typeof vi.fn>;
     closeRevertModal: ReturnType<typeof vi.fn>;
@@ -77,6 +84,8 @@ describe('App Component — Zoom Functionality', () => {
       forwardTarget: signal(null),
       isSettingsOpen: signal(false),
       isChartsModalOpen: signal(false),
+      activeChartIndex: signal(0),
+      unlockedMonthIds: signal([]),
       isCompareRibbonVisible: signal(false),
       activeTimelineIndex: signal(0),
       changelog: signal([]),
@@ -100,6 +109,11 @@ describe('App Component — Zoom Functionality', () => {
       setActiveTimelineIndex: vi.fn(),
       toggleTimeline: vi.fn(),
       toggleHistory: vi.fn(),
+      toggleCharts: vi.fn(),
+      setActiveChartIndex: vi.fn(),
+      isPastMonth: vi.fn().mockReturnValue(false),
+      isMonthLocked: vi.fn().mockReturnValue(false),
+      toggleMonthLock: vi.fn(),
       undo: vi.fn(),
       promptRevert: vi.fn(),
       closeRevertModal: vi.fn(),
@@ -158,6 +172,9 @@ describe('App Component — Zoom Functionality', () => {
     const zoomOutBtn = fixture.debugElement.query(By.css('button[aria-label="Zoom out"]'));
     expect(zoomInBtn).not.toBeNull();
     expect(zoomOutBtn).not.toBeNull();
+    expect(
+      fixture.debugElement.query(By.css('button[aria-label="Zoom in on active month details"]')),
+    ).toBeNull();
   });
 
   it('should hide zoom controls after 3 seconds of inactivity', () => {
@@ -261,7 +278,7 @@ describe('App Component — Zoom Functionality', () => {
     expect(component.isOverflowOpen()).toBe(false);
   });
 
-  it('should render unload confirmation modal and handle Cancel, Unload, and Download & Unload actions', () => {
+  it('should render unload confirmation modal and handle Cancel, Unload, and Backup & Unload actions', () => {
     mockStore.isUnloadModalOpen.set(true);
     fixture.detectChanges();
 
@@ -274,13 +291,13 @@ describe('App Component — Zoom Functionality', () => {
     const buttons = unloadModal!.queryAll(By.css('button'));
     const cancelBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Cancel');
     const unloadBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Unload');
-    const downloadAndUnloadBtn = buttons.find(
-      (b) => b.nativeElement.textContent.trim() === 'Download & Unload',
+    const backupAndUnloadBtn = buttons.find(
+      (b) => b.nativeElement.textContent.trim() === 'Backup & Unload',
     );
 
     expect(cancelBtn).toBeDefined();
     expect(unloadBtn).toBeDefined();
-    expect(downloadAndUnloadBtn).toBeDefined();
+    expect(backupAndUnloadBtn).toBeDefined();
 
     cancelBtn!.triggerEventHandler('click', null);
     expect(mockStore.closeUnloadModal).toHaveBeenCalledTimes(1);
@@ -288,7 +305,7 @@ describe('App Component — Zoom Functionality', () => {
     unloadBtn!.triggerEventHandler('click', null);
     expect(mockStore.confirmUnload).toHaveBeenCalledWith(false);
 
-    downloadAndUnloadBtn!.triggerEventHandler('click', null);
+    backupAndUnloadBtn!.triggerEventHandler('click', null);
     expect(mockStore.confirmUnload).toHaveBeenCalledWith(true);
   });
 
@@ -335,6 +352,10 @@ describe('App Component — Zoom Functionality', () => {
     const focusSpy = vi.spyOn(component, 'focusMonthDetails');
     monthZoomBtn.nativeElement.click();
     expect(focusSpy).toHaveBeenCalledWith(0);
+
+    component.scale.set(1.1);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'))).not.toBeNull();
   });
 
   it('should scale wide month boards below 0.28 so they fit inside narrow viewports and sync activeTimelineIndex', () => {
@@ -465,5 +486,179 @@ describe('App Component — Zoom Functionality', () => {
     expect(component.isCanvasReady()).toBe(true);
     expect(wrapper.style.transform).toBe('translate(36px, 111.6px) scale(0.564)');
     expect(component.canvasTransform()).toContain('scale(0.564)');
+  });
+
+  it('should scale ultra-wide month boards below 0.08 in centerOnBoard and below 0.12 in focusMonthDetails without overflowing viewport', async () => {
+    const mJan = {
+      id: 'm1',
+      date: 'January 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    mockStore.months.set([mJan]);
+    mockStore.monthsByYear.set([
+      {
+        year: '2026',
+        ytd: 0,
+        items: [{ month: mJan, index: 0 }],
+      },
+    ]);
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 800, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 900, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const boardHost = document.getElementById('month-board-0')!;
+    const boardSection = boardHost.querySelector('app-month-board > section') as HTMLElement;
+    const targetEl = boardSection || boardHost;
+
+    Object.defineProperty(targetEl, 'offsetWidth', { value: 12000, configurable: true });
+    Object.defineProperty(targetEl, 'scrollWidth', { value: 12000, configurable: true });
+    Object.defineProperty(targetEl, 'offsetHeight', { value: 1400, configurable: true });
+    Object.defineProperty(targetEl, 'scrollHeight', { value: 1400, configurable: true });
+    Object.defineProperty(targetEl, 'offsetLeft', { value: 500, configurable: true });
+    Object.defineProperty(targetEl, 'offsetTop', { value: 200, configurable: true });
+    Object.defineProperty(targetEl, 'offsetParent', { value: wrapper, configurable: true });
+
+    component.centerOnBoard(targetEl, false, undefined, 0);
+    expect(component.scale()).toBeLessThan(0.08);
+    expect(12000 * component.scale()).toBeLessThanOrEqual(800);
+
+    component.focusMonthDetails(0, false);
+    expect(component.scale()).toBeLessThan(0.12);
+    expect(12000 * component.scale()).toBeLessThanOrEqual(800);
+
+    // Resizing viewport narrower re-centers the focused month so it still fits
+    Object.defineProperty(mainEl, 'clientWidth', { value: 500, configurable: true });
+    window.dispatchEvent(new Event('resize'));
+    expect(12000 * component.scale()).toBeLessThanOrEqual(500);
+  });
+
+  it('should render bottom viewport scrim and Zelenia credits only when portfolio has months', () => {
+    expect(fixture.debugElement.query(By.css('.viewport-edge-scrim--bottom'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('footer[aria-label="Application credits"]'))).toBeNull();
+
+    mockStore.months.set([
+      {
+        id: 'm1',
+        date: 'March 2026',
+        grossAnnual: '100',
+        netAnnual: '80',
+        netMonthly: '6',
+        flow: [],
+        assetCategories: [],
+        actionItems: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const bottomScrim = fixture.debugElement.query(By.css('.viewport-edge-scrim.viewport-edge-scrim--bottom'));
+    expect(bottomScrim).not.toBeNull();
+    expect(bottomScrim.nativeElement.getAttribute('aria-hidden')).toBe('true');
+
+    const footer = fixture.debugElement.query(By.css('footer[aria-label="Application credits"]'));
+    expect(footer).not.toBeNull();
+    expect(footer.nativeElement.textContent).toContain(`© ${new Date().getFullYear()}`);
+    expect(footer.nativeElement.textContent).toContain('Zelenia Labs');
+  });
+
+  it('should append a next-year ghost row with January when the latest year contains December', () => {
+    const novMonth = {
+      id: 'm_nov',
+      date: 'November 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    mockStore.monthsByYear.set([
+      {
+        year: '2026',
+        ytd: 0,
+        items: [{ month: novMonth, index: 0 }],
+      },
+    ]);
+    expect(component.calendarGroups().map((g) => g.year)).toEqual(['2026']);
+
+    const decMonth = {
+      ...novMonth,
+      id: 'm_dec',
+      date: 'December 2026',
+    };
+    mockStore.monthsByYear.set([
+      {
+        year: '2026',
+        ytd: 0,
+        items: [
+          { month: novMonth, index: 0 },
+          { month: decMonth, index: 1 },
+        ],
+      },
+    ]);
+
+    const groups = component.calendarGroups();
+    expect(groups.map((g) => g.year)).toEqual(['2026', '2027']);
+    expect(groups[1].items).toEqual([]);
+    expect(groups[1].missingMonths).toEqual([{ idx: 1, name: 'January' }]);
+    expect(component.ghostRowHeight()).toBe(1600);
+  });
+
+  it('should hide floating dock when viewport center is outside any real month board', async () => {
+    const month = {
+      id: 'm_nov_2025',
+      date: 'November 2025',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    mockStore.months.set([month]);
+    mockStore.monthsByYear.set([{ year: '2025', ytd: 0, items: [{ month, index: 0 }] }]);
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    for (const block of deferBlocks) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 1200, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 800, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const boardHost = document.getElementById('month-board-0')!;
+    const boardSection = (boardHost.querySelector('app-month-board > section') as HTMLElement) || boardHost;
+    Object.defineProperty(boardSection, 'offsetWidth', { value: 1000, configurable: true });
+    Object.defineProperty(boardSection, 'offsetHeight', { value: 800, configurable: true });
+    Object.defineProperty(boardSection, 'offsetLeft', { value: 0, configurable: true });
+    Object.defineProperty(boardSection, 'offsetTop', { value: 0, configurable: true });
+    Object.defineProperty(boardSection, 'offsetParent', { value: wrapper, configurable: true });
+
+    // Centered on real board -> focused
+    component.centerOnBoard(boardSection, false, undefined, 0);
+    expect(component.hasFocusedMonth()).toBe(true);
+
+    // Pan far away onto empty space / skeleton month -> unfocused
+    component.onWheel(new WheelEvent('wheel', { deltaX: 5000, deltaY: 5000 }));
+    expect(component.hasFocusedMonth()).toBe(false);
+
+    // Re-center on real board -> focused again
+    component.centerOnBoard(boardSection, false, undefined, 0);
+    expect(component.hasFocusedMonth()).toBe(true);
   });
 });

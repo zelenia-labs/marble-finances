@@ -1,7 +1,6 @@
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { FinanceCalculatorService } from '../../services/finance-calculator.service';
 import { TooltipService } from '../../services/tooltip.service';
 import { FinanceStore } from '../../store/finance.store';
 import { formatFullMonthDate } from '../../utils/date-format.util';
@@ -31,11 +30,12 @@ export class MonthBoardComponent {
   monthIndex = input.required<number>();
   store = inject(FinanceStore);
   tooltipService = inject(TooltipService);
-  private calculator = inject(FinanceCalculatorService);
 
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
   formattedDate = computed(() => formatFullMonthDate(this.monthRecord().date));
   assetCategories = computed(() => this.monthRecord().assetCategories);
+  isPastMonth = computed(() => this.store.isPastMonth(this.monthIndex()));
+  isLocked = computed(() => this.store.isMonthLocked(this.monthIndex()));
 
   stats = computed(
     () =>
@@ -47,10 +47,6 @@ export class MonthBoardComponent {
         investmentsPercent: 0,
         liquidNetWorth: 0,
       },
-  );
-
-  expenseSavingsRatio = computed(() =>
-    this.calculator.calculateExpenseSavingsRatio(this.monthRecord().flow),
   );
 
   cashInvRatio = computed(() => {
@@ -69,6 +65,7 @@ export class MonthBoardComponent {
     field: 'grossAnnual' | 'netAnnual' | 'netMonthly' | 'date',
     originalValue: string,
   ) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const rawTrimmed = el.innerText.trim();
     if (!rawTrimmed) return;
@@ -88,6 +85,7 @@ export class MonthBoardComponent {
   }
 
   onColumnDrop(event: CdkDragDrop<unknown>) {
+    if (this.isLocked()) return;
     this.store.reorderAssets(this.monthIndex(), event.previousIndex, event.currentIndex);
   }
 

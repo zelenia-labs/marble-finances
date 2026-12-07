@@ -19,6 +19,7 @@ import { FinanceStore } from '../../store/finance.store';
 })
 export class ActionItemsComponent {
   monthIndex = input.required<number>();
+  isLocked = input<boolean>(false);
   store = inject(FinanceStore);
   private destroyRef = inject(DestroyRef);
   todoLabels = viewChildren<ElementRef<HTMLElement>>('todoLabel');
@@ -41,6 +42,7 @@ export class ActionItemsComponent {
   });
 
   openMenu(event: MouseEvent, id: string) {
+    if (this.isLocked()) return;
     event.stopPropagation();
     if (this.menuItemId() === id) {
       this.menuItemId.set(null);
@@ -52,6 +54,7 @@ export class ActionItemsComponent {
   }
 
   deleteItem() {
+    if (this.isLocked()) return;
     const id = this.menuItemId();
     if (id) {
       this.store.deleteActionItem(this.monthIndex(), id);
@@ -60,6 +63,7 @@ export class ActionItemsComponent {
   }
 
   addAction() {
+    if (this.isLocked()) return;
     this.store.addActionItem(this.monthIndex());
     if (this.focusTimer) clearTimeout(this.focusTimer);
     this.focusTimer = setTimeout(() => {
@@ -71,6 +75,7 @@ export class ActionItemsComponent {
   }
 
   updateLabel(id: string, event: FocusEvent) {
+    if (this.isLocked()) return;
     const label = (event.target as HTMLElement).innerText.trim();
     this.store.updateActionItem(this.monthIndex(), id, label);
   }

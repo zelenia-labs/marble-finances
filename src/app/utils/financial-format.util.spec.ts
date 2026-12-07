@@ -13,8 +13,11 @@ describe('financial-format.util', () => {
       expect(formatHumanUSD(0, 1000)).toBe('$0');
       expect(formatHumanUSD(0.5, 1000)).toBe('$500');
       expect(formatHumanUSD(25, 1000)).toBe('$25K');
-      expect(formatHumanUSD(2.99, 1000)).toBe('$3.0K');
+      expect(formatHumanUSD(2.99, 1000)).toBe('$2.99K');
+      expect(formatHumanUSD(5.37, 1000)).toBe('$5.37K');
+      expect(formatHumanUSD(5.3, 1000)).toBe('$5.3K');
       expect(formatHumanUSD(1500, 1000)).toBe('$1.5M');
+      expect(formatHumanUSD(1250, 1000)).toBe('$1.25M');
     });
 
     it('formats negative and non-finite inputs safely', () => {

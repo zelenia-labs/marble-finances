@@ -10,7 +10,10 @@ test.describe('Portfolio Analysis Charts', () => {
 
     await page.getByRole('button', { name: 'Analysis', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Portfolio Analysis' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Portfolio Composition' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'View Portfolio Composition' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
     const canvases = page.locator('app-portfolio-charts-modal canvas');
     await expect(canvases).toHaveCount(2);
@@ -48,10 +51,13 @@ test.describe('Portfolio Analysis Charts', () => {
     await expect(page.locator('app-portfolio-charts-modal .custom-tooltip')).toBeVisible();
 
     await page.getByRole('tab', { name: 'View Projections' }).click();
-    await expect(page.getByRole('heading', { name: 'Total Value & Projections' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'View Projections' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await page.locator('#futureMonthsInput').fill('12');
 
-    await page.getByRole('button', { name: 'Close Portfolio Analysis' }).click();
+    await page.getByRole('button', { name: 'Back — Close Portfolio Analysis' }).click();
     await expect(page.getByRole('heading', { name: 'Portfolio Analysis' })).toBeHidden();
   });
 });

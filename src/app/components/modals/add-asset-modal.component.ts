@@ -12,8 +12,10 @@ import {
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { calculateMonthlyFlowBudget, clampFlowAmountToBudget } from '../../services/finance-calculator.service';
 import { FinanceStore, formatHumanUSD } from '../../store/finance.store';
 import { hslToHex } from '../../utils/color.util';
+import { formatExactUSD } from '../../utils/financial-format.util';
 import { ModalComponent, ModalButton } from './modal.component';
 
 @Component({
@@ -278,15 +280,38 @@ export class AddAssetModalComponent {
     }
   }
 
+  flowBudget = computed(() => {
+    const month = this.store.months()[this.store.activeModalMonthIndex()];
+    return calculateMonthlyFlowBudget(month?.flow ?? [], month?.netMonthly);
+  });
+
+  exceedsFlowBudget = computed(() => {
+    if (!this.store.addModalType().startsWith('flow')) return false;
+    const budget = this.flowBudget();
+    if (!budget.hasBudgetLimit) return false;
+    const val = this.assetAmount() ?? 0;
+    return val > Math.max(0, budget.remaining) + 1e-4;
+  });
+
+  useRemainingFlowBudget() {
+    const rem = Math.max(0, this.flowBudget().remaining);
+    this.assetAmount.set(rem);
+  }
+
   confirmCreate() {
     if (this.store.addModalType().startsWith('flow')) {
       const parentCategory = this.store.addModalType() === 'flow-savings' ? 'savings' : 'expense';
       const selectedCat = this.flowCategory();
       const finalType =
         selectedCat === 'other' ? this.customFlowCategory() || 'general' : selectedCat;
+      const month = this.store.months()[this.store.activeModalMonthIndex()];
+      const rawVal = this.assetAmount() || 0;
+      const val = month
+        ? clampFlowAmountToBudget(month.flow, month.netMonthly, rawVal).clampedVal
+        : rawVal;
       this.store.confirmAddFlow(
         this.assetName(),
-        this.assetAmount() || 0,
+        val,
         finalType.toLowerCase(),
         parentCategory,
       );
@@ -305,5 +330,9 @@ export class AddAssetModalComponent {
 
   formatUSD(val: number): string {
     return formatHumanUSD(val, this.store.marbleMultiplier());
+  }
+
+  formatExactUSD(val: number): string {
+    return formatExactUSD(val, this.store.marbleMultiplier());
   }
 }

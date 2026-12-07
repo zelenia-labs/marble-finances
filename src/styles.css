@@ -383,6 +383,14 @@ input[type=number] {
   width: 16px;
   height: 16px;
 }
+.btn-dismiss--lg {
+  width: 56px;
+  height: 56px;
+}
+.btn-dismiss--lg svg {
+  width: 24px;
+  height: 24px;
+}
 .interactive-element:focus-visible {
   outline: 2px solid var(--color-slate);
   outline-offset: 2px;
@@ -395,6 +403,91 @@ input[type=number] {
 .btn-dismiss:focus-visible {
   outline: 2px solid var(--color-slate);
   outline-offset: 2px;
+}
+.btn-dismiss--danger:hover {
+  background-color: #DC2626;
+  color: #ffffff;
+}
+.btn-dismiss--danger:focus-visible {
+  outline: 2px solid #DC2626;
+  outline-offset: 2px;
+}
+
+.btn-month-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background-color: color-mix(in srgb, var(--color-slate) 8%, transparent);
+  color: var(--color-slate);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms, transform 150ms;
+}
+.btn-month-lock svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.btn-month-lock:hover {
+  background-color: var(--color-slate);
+  color: #ffffff;
+}
+.btn-month-lock:focus-visible {
+  outline: 2px solid var(--color-slate);
+  outline-offset: 2px;
+}
+.btn-month-lock--unlocked {
+  background-color: #FEF3C7;
+  color: #92400E;
+}
+.btn-month-lock--unlocked:hover {
+  background-color: #B45309;
+  color: #ffffff;
+}
+.btn-month-lock--unlocked:focus-visible {
+  outline-color: #B45309;
+}
+
+/* ── Viewport Edge Scrim ── */
+/* Reusable top/bottom canvas fade behind floating chrome (header, summary dock, footer). */
+.viewport-edge-scrim {
+  --scrim-direction: to bottom;
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 108px;
+  z-index: 85;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--scrim-direction),
+    var(--color-canvas) 0%,
+    color-mix(in srgb, var(--color-canvas) 94%, transparent) 38%,
+    color-mix(in srgb, var(--color-canvas) 68%, transparent) 66%,
+    color-mix(in srgb, var(--color-canvas) 22%, transparent) 86%,
+    transparent 100%
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  mask-image: linear-gradient(var(--scrim-direction), black 0%, black 52%, transparent 100%);
+  -webkit-mask-image: linear-gradient(var(--scrim-direction), black 0%, black 52%, transparent 100%);
+}
+
+.viewport-edge-scrim--top {
+  top: 0;
+  --scrim-direction: to bottom;
+}
+
+.viewport-edge-scrim--bottom {
+  bottom: 0;
+  --scrim-direction: to top;
 }
 
 /* ── Popover Transitions ── */

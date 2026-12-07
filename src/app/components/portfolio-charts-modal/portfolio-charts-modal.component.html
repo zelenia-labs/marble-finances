@@ -1,38 +1,42 @@
 @if (isOpen()) {
-  <div class="fixed inset-0 z-200 bg-canvas/95 backdrop-blur-md flex flex-col items-center">
-    <!-- Header -->
-    <div class="fixed top-0 left-0 w-full p-8 flex justify-between items-center z-10 pointer-events-none">
-      <h2 class="text-slate text-3xl font-black">Portfolio Analysis</h2>
-      <button type="button" (click)="close()" class="btn-dismiss interactive-element pointer-events-auto" aria-label="Close Portfolio Analysis">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16"><path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/></svg>
-      </button>
-    </div>
-
-    <!-- Snap Carousel -->
-    <div #carouselContainer class="w-full h-full flex overflow-x-auto snap-x snap-mandatory scroll-smooth hide-scrollbar transition-transform" (scroll)="onScroll($event)">
+  <div class="fixed inset-0 z-150 bg-canvas/95 backdrop-blur-md flex flex-col items-center">
+    <!-- Stacked In-DOM Views (toggled without removing from DOM) -->
+    <div class="relative w-full h-full overflow-hidden">
       
       <!-- Slide 1: Composition Area Chart -->
-      <div class="w-screen h-screen shrink-0 snap-start flex flex-col items-center justify-center p-20 pt-32 relative">
-        <h3 class="text-slate-500/60 uppercase tracking-[0.3em] font-black text-sm mb-6">Portfolio Composition</h3>
-        <div class="w-full max-w-6xl h-[70vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col">
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center px-12 md:px-20 pt-24 pb-12 transition-opacity duration-200"
+        [class.opacity-100]="activeIndex() === 0"
+        [class.pointer-events-auto]="activeIndex() === 0"
+        [class.z-10]="activeIndex() === 0"
+        [class.opacity-0]="activeIndex() !== 0"
+        [class.pointer-events-none]="activeIndex() !== 0"
+        [class.z-0]="activeIndex() !== 0"
+        [attr.aria-hidden]="activeIndex() !== 0"
+      >
+        <div class="w-full max-w-6xl h-[70vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col select-none">
           @if (isReady()) {
              <div class="flex-1 relative min-h-0" (mousemove)="handleMouseMove($event)" (mouseleave)="handleMouseLeave()">
                <canvas baseChart [data]="compositionData()" [type]="'line'" [options]="stackedOptions" [plugins]="stackedPlugins"></canvas>
                
                <!-- Multi-level Timeline Labels -->
-               <div class="absolute top-full left-0 w-full select-none cursor-default pointer-events-auto"
-                    (mousemove)="handleMouseMove($event)" (mouseleave)="handleMouseLeave()">
+               <div class="absolute top-full left-0 w-full select-none cursor-default pointer-events-auto">
                  <div class="flex items-start absolute top-[-1.5px]" 
                        [style.left.px]="compositionChartArea()?.left ?? chartAreaSignal()?.left ?? 0" 
                        [style.width.px]="compositionChartArea()?.width ?? chartAreaSignal()?.width">
                     @for (label of historicalTimelineLabels(); track label.index) {
                        <div class="flex-1 flex flex-col items-center relative min-w-0">
-                          @if (label.isNewYear) {
-                             <div class="absolute top-0 left-0 w-px h-[42px] bg-asset-blue/20"></div>
-                             <div class="absolute top-[42px] left-[-4px] w-2.5 h-2.5 rounded-full bg-asset-blue/40"></div>
-                             <div class="absolute top-[36px] left-3 text-[18px] font-black text-slate tracking-tighter leading-none">{{ label.year }}</div>
-                          }
-                          <span class="text-[10px] font-bold text-slate-400 tracking-normal mt-2 truncate max-w-full px-0.5" [attr.title]="label.month + ' ' + label.year">{{ label.month }}</span>
+                          <div class="relative inline-flex flex-col items-start mt-2 min-h-[14px]">
+                            @if (label.showMonthLabel) {
+                              <span class="text-[10px] font-bold tracking-normal whitespace-nowrap leading-[14px]"
+                                    [class.text-slate-400]="label.isRecorded"
+                                    [class.text-slate-300]="!label.isRecorded"
+                                    [attr.title]="label.month + ' ' + label.year">{{ label.shortMonth }}</span>
+                            }
+                            @if (label.showYearLabel) {
+                              <div class="absolute top-full left-0 mt-1.5 text-[18px] font-black text-slate tracking-tighter leading-none whitespace-nowrap">{{ label.year }}</div>
+                            }
+                          </div>
                        </div>
                     }
                  </div>
@@ -43,9 +47,17 @@
       </div>
 
       <!-- Slide 2: Value & Projections -->
-      <div class="w-screen h-screen shrink-0 snap-start flex flex-col items-center justify-center p-20 pt-32 relative">
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center px-12 md:px-20 pt-24 pb-12 transition-opacity duration-200"
+        [class.opacity-100]="activeIndex() === 1"
+        [class.pointer-events-auto]="activeIndex() === 1"
+        [class.z-10]="activeIndex() === 1"
+        [class.opacity-0]="activeIndex() !== 1"
+        [class.pointer-events-none]="activeIndex() !== 1"
+        [class.z-0]="activeIndex() !== 1"
+        [attr.aria-hidden]="activeIndex() !== 1"
+      >
          <div class="flex flex-col items-center gap-4 mb-6">
-            <h3 class="text-slate-500/60 uppercase tracking-[0.3em] font-black text-sm">Total Value & Projections</h3>
             <div class="flex gap-4 text-slate text-sm font-bold items-center bg-white px-5 py-2.5 rounded-full shadow-sm border border-gray-200">
               <div class="flex items-center gap-2">
                 <span class="text-xs uppercase tracking-widest text-gray-400">Low</span>
@@ -65,25 +77,29 @@
               </div>
             </div>
         </div>
-        <div class="w-full max-w-6xl h-[65vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col">
+        <div class="w-full max-w-6xl h-[65vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col select-none">
           @if (isReady()) {
              <div class="flex-1 relative min-h-0" (mousemove)="handleMouseMove($event)" (mouseleave)="handleMouseLeave()">
                <canvas baseChart [data]="projectionDataConfig()" [type]="'line'" [options]="lineOptions" [plugins]="linePlugins"></canvas>
                
                <!-- Timeline for Slide 2 -->
-               <div class="absolute top-full left-0 w-full select-none cursor-default pointer-events-auto"
-                    (mousemove)="handleMouseMove($event)" (mouseleave)="handleMouseLeave()">
+               <div class="absolute top-full left-0 w-full select-none cursor-default pointer-events-auto">
                  <div class="flex items-start absolute top-[-1.5px]"
                       [style.left.px]="projectionChartArea()?.left ?? chartAreaSignal()?.left ?? 0" 
                       [style.width.px]="projectionChartArea()?.width ?? chartAreaSignal()?.width">
                     @for (label of timelineLabels(); track label.index) {
                        <div class="flex-1 flex flex-col items-center relative min-w-0">
-                          @if (label.isNewYear) {
-                             <div class="absolute top-0 left-0 w-px h-[42px] bg-emerald-400/20"></div>
-                             <div class="absolute top-[42px] left-[-4px] w-2.5 h-2.5 rounded-full bg-emerald-400/40"></div>
-                             <div class="absolute top-[36px] left-3 text-[18px] font-black text-slate tracking-tighter leading-none">{{ label.year }}</div>
-                          }
-                          <span class="text-[10px] font-bold text-slate-400 tracking-normal mt-2 truncate max-w-full px-0.5" [attr.title]="label.month + ' ' + label.year">{{ label.month }}</span>
+                          <div class="relative inline-flex flex-col items-start mt-2 min-h-[14px]">
+                            @if (label.showMonthLabel) {
+                              <span class="text-[10px] font-bold tracking-normal whitespace-nowrap leading-[14px]"
+                                    [class.text-slate-400]="label.isRecorded || label.isProjected"
+                                    [class.text-slate-300]="!label.isRecorded && !label.isProjected"
+                                    [attr.title]="label.month + ' ' + label.year">{{ label.shortMonth }}</span>
+                            }
+                            @if (label.showYearLabel) {
+                              <div class="absolute top-full left-0 mt-1.5 text-[18px] font-black text-slate tracking-tighter leading-none whitespace-nowrap">{{ label.year }}</div>
+                            }
+                          </div>
                        </div>
                     }
                  </div>
@@ -93,49 +109,6 @@
         </div>
       </div>
     </div>
-    
-    <!-- Navigation Indicators (Dots only) -->
-    <div class="fixed bottom-12 flex gap-4 z-10 pointer-events-auto" role="tablist">
-      <button 
-        type="button"
-        (click)="scrollTo(0)" 
-        class="w-2.5 h-2.5 rounded-full transition-all duration-300 interactive-element" 
-        [class.bg-slate-800]="activeIndex() === 0" 
-        [class.bg-slate-200]="activeIndex() !== 0" 
-        [class.scale-125]="activeIndex() === 0"
-        role="tab"
-        [attr.aria-selected]="activeIndex() === 0"
-        aria-label="View Portfolio Composition"></button>
-      <button 
-        type="button"
-        (click)="scrollTo(1)" 
-        class="w-2.5 h-2.5 rounded-full transition-all duration-300 interactive-element" 
-        [class.bg-slate-800]="activeIndex() === 1" 
-        [class.bg-slate-200]="activeIndex() !== 1" 
-        [class.scale-125]="activeIndex() === 1"
-        role="tab"
-        [attr.aria-selected]="activeIndex() === 1"
-        aria-label="View Projections"></button>
-    </div>
-
-    <!-- Side Navigation Arrows -->
-    <button 
-      type="button"
-      aria-label="Previous chart"
-      (click)="prev()" 
-      class="fixed left-8 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/60 backdrop-blur-md border border-white/40 flex items-center justify-center text-slate shadow-xl hover:bg-white hover:scale-110 active:scale-95 transition-all z-20 disabled:opacity-0 disabled:pointer-events-none interactive-element pointer-events-auto"
-      [disabled]="activeIndex() === 0">
-      <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"></path></svg>
-    </button>
-
-    <button 
-      type="button"
-      aria-label="Next chart"
-      (click)="next()" 
-      class="fixed right-8 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/60 backdrop-blur-md border border-white/40 flex items-center justify-center text-slate shadow-xl hover:bg-white hover:scale-110 active:scale-95 transition-all z-20 disabled:opacity-0 disabled:pointer-events-none interactive-element pointer-events-auto"
-      [disabled]="activeIndex() === 1">
-      <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"></path></svg>
-    </button>
 
     <!-- Custom HTML Tooltip -->
     @if (activeTooltip(); as data) {
@@ -145,12 +118,19 @@
            [style.opacity]="data.opacity"
            [style.transform]="data.side === 'right' ? 'translateX(-100%)' : 'none'">
         <div class="tooltip-title">{{ data.title }}</div>
-        @for (item of data.items; track item.label) {
-          <div class="tooltip-item" [class.active]="data.items.length > 1 && item.label === focusedLabel()">
-            <div class="tooltip-color" [style.backgroundColor]="item.color"></div>
-            <span class="tooltip-label">{{ item.label }}</span>
-            <span class="tooltip-value">{{ item.value }}</span>
+        @if (data.emptyMessage) {
+          <div class="tooltip-empty">
+            <div class="tooltip-color bg-slate-300"></div>
+            <span>{{ data.emptyMessage }}</span>
           </div>
+        } @else {
+          @for (item of data.items; track item.label) {
+            <div class="tooltip-item" [class.active]="data.items.length > 1 && item.label === focusedLabel()">
+              <div class="tooltip-color" [style.backgroundColor]="item.color"></div>
+              <span class="tooltip-label">{{ item.label }}</span>
+              <span class="tooltip-value">{{ item.value }}</span>
+            </div>
+          }
         }
       </div>
     }

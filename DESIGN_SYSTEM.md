@@ -318,6 +318,21 @@ The `.btn-dismiss` CSS utility class is the **single, canonical implementation**
 | **Container** | `--color-surface-inset` fill · 24px radius · 1px `--color-border-card` border · Inset shadow · 20px padding |
 | **Item Row** | White fill · 12px/8px padding · 12px radius · 1px `--color-border-card` border · Light shadow |
 
+### Progress & Comparative Bars
+
+All progress bars and comparative ratio bars across the application must share a single uniform geometry and visual treatment (matching the Monthly Metrics ratio bars):
+
+| Property | Spec |
+|---|---|
+| **Height** | **`8px`** (`h-[8px]`) — mandatory for every progress or comparative bar |
+| **Container** | `w-full flex rounded-full overflow-hidden relative` (`bg-gray-100` track for single-metric progress bars) |
+| **Border Radius** | Full pill (`9999px` / `rounded-full`) on the outer container only |
+| **Segment Fill** | Comparative ratios use brand/category tokens at **`80%` opacity** (e.g., `bg-flow-blue/80`, `bg-flow-orange/80`, `bg-violet-500/80`, `bg-emerald-600/80`). Neutral single-metric allocation bars (such as Net Monthly Income) use a neutral human slate gray (**`bg-slate-500/80`**), switching to `bg-rose-500/80` when over budget, so they are never confused with the Savings blue (`bg-flow-blue/80`). |
+| **Pivot Divider** | `4px` (`w-1`) solid white (`bg-white h-full shrink-0`) separator between adjacent active segments |
+| **Transition** | `transition-all duration-200` on dynamic width progress fills |
+
+> **Rule:** Never introduce alternate bar heights (such as `4px` or `6px`) for progress or comparative indicators. Always reuse the `8px` pill container with `80%` segment fills and the white pivot divider.
+
 ### Marbles
 
 | Element | Spec |
