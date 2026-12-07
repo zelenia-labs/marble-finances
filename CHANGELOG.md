@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/zelenia-labs/marble-finances/compare/v2.0.0...v2.0.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **charts:** mark inactive analysis view inert and remove unused scrollbar css ([#28](https://github.com/zelenia-labs/marble-finances/issues/28)) ([e539341](https://github.com/zelenia-labs/marble-finances/commit/e53934101e2922dd8af554d250a877892a7e0ba9))
+
 ## [2.0.0](https://github.com/zelenia-labs/marble-finances/compare/v1.1.2...v2.0.0) (2026-12-07)
 
 
