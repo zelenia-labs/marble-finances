@@ -109,6 +109,7 @@ export class App {
   );
 
   ghostRowHeight = signal<number>(1600);
+  hasFocusedMonth = signal<boolean>(true);
 
   calendarGroups = computed(() => {
     const groups = this.store.monthsByYear().map((group) => ({
@@ -418,8 +419,7 @@ export class App {
     const px = this.panX();
     const py = this.panY();
 
-    let closestIdx = -1;
-    let minDiff = Infinity;
+    let focusedIdx = -1;
 
     for (const wrapperEl of boardWrappers) {
       const monthIdx = Number(wrapperEl.id.replace('month-board-', ''));
@@ -430,18 +430,29 @@ export class App {
       if (board.offsetWidth === 0 && board.offsetHeight === 0) continue;
 
       const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
-      const bCenterX = (offsetL + board.offsetWidth / 2) * s + px;
-      const bCenterY = (offsetT + board.offsetHeight / 2) * s + py;
+      const bLeft = offsetL * s + px;
+      const bTop = offsetT * s + py;
+      const bRight = (offsetL + board.offsetWidth) * s + px;
+      const bBottom = (offsetT + board.offsetHeight) * s + py;
 
-      const diff = Math.hypot(bCenterX - screenCenterX, bCenterY - screenCenterY);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIdx = monthIdx;
+      if (
+        screenCenterX >= bLeft &&
+        screenCenterX <= bRight &&
+        screenCenterY >= bTop &&
+        screenCenterY <= bBottom
+      ) {
+        focusedIdx = monthIdx;
+        break;
       }
     }
 
-    if (closestIdx !== -1 && this.store.activeTimelineIndex() !== closestIdx) {
-      this.store.setActiveTimelineIndex(closestIdx);
+    if (focusedIdx !== -1) {
+      this.hasFocusedMonth.set(true);
+      if (this.store.activeTimelineIndex() !== focusedIdx) {
+        this.store.setActiveTimelineIndex(focusedIdx);
+      }
+    } else {
+      this.hasFocusedMonth.set(false);
     }
   }
 
@@ -612,6 +623,7 @@ export class App {
     if (monthIndex !== undefined) {
       this.lastCenteredMonthIndex = monthIndex;
       this.lastCenteredMode = 'board';
+      this.hasFocusedMonth.set(true);
       this.store.setActiveTimelineIndex(monthIndex);
     }
 
@@ -665,6 +677,7 @@ export class App {
 
     this.lastCenteredMonthIndex = targetIdx;
     this.lastCenteredMode = 'focus';
+    this.hasFocusedMonth.set(true);
     this.store.setActiveTimelineIndex(targetIdx);
     this.scale.set(focusScale);
     this.panX.set(targetPanX);

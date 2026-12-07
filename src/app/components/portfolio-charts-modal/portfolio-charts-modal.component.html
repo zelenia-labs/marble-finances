@@ -1,10 +1,19 @@
 @if (isOpen()) {
   <div class="fixed inset-0 z-150 bg-canvas/95 backdrop-blur-md flex flex-col items-center">
-    <!-- Snap Carousel -->
-    <div #carouselContainer class="w-full h-full flex overflow-x-auto snap-x snap-mandatory scroll-smooth hide-scrollbar transition-transform" (scroll)="onScroll($event)">
+    <!-- Stacked In-DOM Views (toggled without removing from DOM) -->
+    <div class="relative w-full h-full overflow-hidden">
       
       <!-- Slide 1: Composition Area Chart -->
-      <div class="w-screen h-screen shrink-0 snap-start flex flex-col items-center justify-center px-12 md:px-20 pt-20 pb-24 relative">
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center px-12 md:px-20 pt-24 pb-12 transition-opacity duration-200"
+        [class.opacity-100]="activeIndex() === 0"
+        [class.pointer-events-auto]="activeIndex() === 0"
+        [class.z-10]="activeIndex() === 0"
+        [class.opacity-0]="activeIndex() !== 0"
+        [class.pointer-events-none]="activeIndex() !== 0"
+        [class.z-0]="activeIndex() !== 0"
+        [attr.aria-hidden]="activeIndex() !== 0"
+      >
         <div class="w-full max-w-6xl h-[70vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col select-none">
           @if (isReady()) {
              <div class="flex-1 relative min-h-0" (mousemove)="handleMouseMove($event)" (mouseleave)="handleMouseLeave()">
@@ -38,7 +47,16 @@
       </div>
 
       <!-- Slide 2: Value & Projections -->
-      <div class="w-screen h-screen shrink-0 snap-start flex flex-col items-center justify-center px-12 md:px-20 pt-20 pb-24 relative">
+      <div
+        class="absolute inset-0 flex flex-col items-center justify-center px-12 md:px-20 pt-24 pb-12 transition-opacity duration-200"
+        [class.opacity-100]="activeIndex() === 1"
+        [class.pointer-events-auto]="activeIndex() === 1"
+        [class.z-10]="activeIndex() === 1"
+        [class.opacity-0]="activeIndex() !== 1"
+        [class.pointer-events-none]="activeIndex() !== 1"
+        [class.z-0]="activeIndex() !== 1"
+        [attr.aria-hidden]="activeIndex() !== 1"
+      >
          <div class="flex flex-col items-center gap-4 mb-6">
             <div class="flex gap-4 text-slate text-sm font-bold items-center bg-white px-5 py-2.5 rounded-full shadow-sm border border-gray-200">
               <div class="flex items-center gap-2">
@@ -89,54 +107,6 @@
              </div>
           }
         </div>
-      </div>
-    </div>
-    
-    <!-- View Switcher (Segmented Pill) -->
-    <div class="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
-      <div
-        class="inline-flex items-center gap-1 p-1.5 rounded-full border border-gray-200 bg-white/90 backdrop-blur shadow-sm"
-        role="tablist"
-        aria-label="Portfolio visualization views"
-      >
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeIndex() === 0"
-          aria-label="View Portfolio Composition"
-          (click)="scrollTo(0)"
-          class="px-4 py-2 rounded-full text-[12px] font-black tracking-wide transition-colors flex items-center gap-2 interactive-element"
-          [class.bg-slate]="activeIndex() === 0"
-          [class.text-white]="activeIndex() === 0"
-          [class.shadow-sm]="activeIndex() === 0"
-          [class.text-slate-600]="activeIndex() !== 0"
-          [class.hover:text-slate]="activeIndex() !== 0"
-          [class.hover:bg-gray-100/80]="activeIndex() !== 0"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M0 0h1v15h15v1H0V0Zm14.817 3.113a.5.5 0 0 1 .07.704l-4.5 5.5a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61 4.15-5.073a.5.5 0 0 1 .704-.07Z"/>
-          </svg>
-          Portfolio Composition
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeIndex() === 1"
-          aria-label="View Projections"
-          (click)="scrollTo(1)"
-          class="px-4 py-2 rounded-full text-[12px] font-black tracking-wide transition-colors flex items-center gap-2 interactive-element"
-          [class.bg-slate]="activeIndex() === 1"
-          [class.text-white]="activeIndex() === 1"
-          [class.shadow-sm]="activeIndex() === 1"
-          [class.text-slate-600]="activeIndex() !== 1"
-          [class.hover:text-slate]="activeIndex() !== 1"
-          [class.hover:bg-gray-100/80]="activeIndex() !== 1"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" d="M0 0h1v15h15v1H0V0Zm10 3.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V4.9l-3.613 4.417a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61L13.445 4H10.5a.5.5 0 0 1-.5-.5Z"/>
-          </svg>
-          Projections
-        </button>
       </div>
     </div>
 

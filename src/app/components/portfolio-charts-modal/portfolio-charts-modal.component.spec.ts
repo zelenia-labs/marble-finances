@@ -335,7 +335,7 @@ describe('PortfolioChartsModalComponent', () => {
     expect(gapFill).toBe('rgba(148, 163, 184, 0.14)');
   });
 
-  it('should render segmented pill switcher without overlapping side chevrons and update activeChartIndex on click', () => {
+  it('should omit overlapping side chevrons and bottom switcher while syncing activeIndex with store', () => {
     isChartsModalOpenSignal.set(true);
     fixture.detectChanges();
     vi.advanceTimersByTime(60);
@@ -343,21 +343,12 @@ describe('PortfolioChartsModalComponent', () => {
 
     expect(fixture.debugElement.query(By.css('button[aria-label="Previous chart"]'))).toBeNull();
     expect(fixture.debugElement.query(By.css('button[aria-label="Next chart"]'))).toBeNull();
+    expect(
+      fixture.debugElement.query(By.css('[role="tablist"][aria-label="Portfolio visualization views"]')),
+    ).toBeNull();
 
-    const tablist = fixture.debugElement.query(By.css('[role="tablist"][aria-label="Portfolio visualization views"]'));
-    expect(tablist).not.toBeNull();
-
-    const compTab = fixture.debugElement.query(By.css('button[aria-label="View Portfolio Composition"]'));
-    const projTab = fixture.debugElement.query(By.css('button[aria-label="View Projections"]'));
-    expect(compTab).not.toBeNull();
-    expect(projTab).not.toBeNull();
-    expect(compTab.nativeElement.getAttribute('aria-selected')).toBe('true');
-    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('false');
-
-    projTab.nativeElement.click();
+    activeChartIndexSignal.set(1);
     fixture.detectChanges();
-
-    expect(mockStore.setActiveChartIndex).toHaveBeenCalledWith(1);
-    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('true');
+    expect(component.activeIndex()).toBe(1);
   });
 });

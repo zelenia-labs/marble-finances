@@ -92,4 +92,42 @@ describe('FloatingDockComponent', () => {
     expect(mockTooltip.hide).toHaveBeenCalledTimes(1);
     expect(focusSpy).toHaveBeenCalledWith(0);
   });
+
+  it('should hide the summary chip when visible input is false', () => {
+    mockStore.months.set([
+      {
+        id: 'm1',
+        date: 'Mar 2026',
+        grossAnnual: '100',
+        netAnnual: '80',
+        netMonthly: '6',
+        flow: [],
+        assetCategories: [],
+        actionItems: [],
+      },
+    ]);
+    mockStore.monthStats.set(
+      new Map([
+        [
+          'm1',
+          {
+            mtm: 3.4,
+            ytd: -1.2,
+            currentTotal: 250,
+            cashPercent: 40,
+            investmentsPercent: 60,
+            liquidNetWorth: 200,
+          },
+        ],
+      ]),
+    );
+
+    fixture.componentRef.setInput('visible', false);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'))).toBeNull();
+
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'))).not.toBeNull();
+  });
 });

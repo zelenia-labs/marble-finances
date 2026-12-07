@@ -7,7 +7,14 @@
     class="fixed top-4 left-6 z-160 flex items-center gap-3.5 min-h-[38px]"
     [class.hidden]="store.months().length === 0 && !store.isChartsModalOpen()"
   >
-    <div class="flex items-center gap-2.5 select-none">
+    <button
+      type="button"
+      (click)="onBrandClick()"
+      (mouseenter)="tooltipService.show($event, 'Jump to latest month')"
+      (mouseleave)="tooltipService.hide()"
+      aria-label="Marble Finances — Jump to latest month"
+      class="flex items-center gap-2.5 select-none rounded-full py-1 px-1.5 -ml-1.5 hover:opacity-80 transition-opacity interactive-element"
+    >
       <img
         ngSrc="favicon.png"
         alt=""
@@ -22,7 +29,7 @@
       >
         Marble Finances
       </span>
-    </div>
+    </button>
 
     <span
       class="w-px h-5 bg-gray-300/70"
@@ -32,29 +39,9 @@
     ></span>
 
     @if (store.isChartsModalOpen()) {
-      <div class="flex items-center gap-2 select-none">
-        <h2 class="text-[14px] font-black tracking-tight text-slate-600 whitespace-nowrap">
-          Portfolio Analysis
-        </h2>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 16 16"
-          fill="currentColor"
-          class="w-3.5 h-3.5 text-slate-400 shrink-0"
-          aria-hidden="true"
-        >
-          <path
-            fill-rule="evenodd"
-            d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"
-          />
-        </svg>
-        <h3
-          data-testid="analysis-chart-breadcrumb"
-          class="text-[14px] font-black tracking-tight text-slate whitespace-nowrap"
-        >
-          {{ activeChartTitle() }}
-        </h3>
-      </div>
+      <h2 class="text-[14px] font-black tracking-tight text-slate/75 whitespace-nowrap select-none">
+        Portfolio Analysis
+      </h2>
     } @else {
       <nav
         class="flex items-center"
@@ -113,48 +100,155 @@
     </ul>
   </nav>
 
-  @if (latestSavedChange(); as savedChange) {
-    <button
-      type="button"
-      data-testid="header-save-status"
-      (click)="toggleHistory.emit($event)"
-      (mouseenter)="tooltipService.show($event, savedChange.details || savedChange.label)"
-      (mouseleave)="tooltipService.hide()"
-      [attr.aria-label]="(saveStatus() === 'saving' ? 'Saving: ' : 'Saved: ') + (savedChange.details || savedChange.label)"
-      aria-live="polite"
-      class="hidden xl:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-gray-200/90 bg-white/85 backdrop-blur shadow-sm text-[11px] font-bold text-slate hover:bg-white transition-colors max-w-[300px] interactive-element"
+  @if (store.months().length > 0) {
+    <div
+      class="flex items-center border border-gray-200 bg-white/90 backdrop-blur rounded-full shadow-sm overflow-hidden"
     >
-      <span
-        class="w-2 h-2 rounded-full shrink-0 transition-colors"
-        [class.bg-amber-400]="saveStatus() === 'saving'"
-        [class.animate-pulse]="saveStatus() === 'saving'"
-        [class.bg-emerald-500]="saveStatus() === 'saved'"
-        aria-hidden="true"
-      ></span>
-      <span class="text-slate-600 font-bold whitespace-nowrap">
-        {{ saveStatus() === 'saving' ? 'Saving' : 'Saved' }}
-      </span>
-      <span class="text-slate-300" aria-hidden="true">·</span>
-      <span class="font-black text-slate truncate">{{ savedChange.label }}</span>
-    </button>
+      @if (latestSavedChange(); as savedChange) {
+        <button
+          type="button"
+          data-testid="header-save-status"
+          (click)="toggleHistory.emit($event)"
+          (mouseenter)="tooltipService.show($event, savedChange.details || savedChange.label)"
+          (mouseleave)="tooltipService.hide()"
+          [attr.aria-label]="(saveStatus() === 'saving' ? 'Saving: ' : 'Saved: ') + (savedChange.details || savedChange.label)"
+          aria-live="polite"
+          class="hidden md:inline-flex items-center gap-2 px-4 py-2.5 text-[12px] font-bold text-slate hover:bg-gray-50 transition-colors max-w-[260px] lg:max-w-[320px] border-r border-gray-100 interactive-element"
+        >
+          <span
+            class="w-2 h-2 rounded-full shrink-0 transition-colors"
+            [class.bg-amber-400]="saveStatus() === 'saving'"
+            [class.animate-pulse]="saveStatus() === 'saving'"
+            [class.bg-emerald-500]="saveStatus() === 'saved'"
+            aria-hidden="true"
+          ></span>
+          <span class="text-slate-600 font-bold whitespace-nowrap">
+            {{ saveStatus() === 'saving' ? 'Saving' : 'Saved' }}
+          </span>
+          <span class="text-slate-300" aria-hidden="true">·</span>
+          <span class="font-black text-slate truncate">{{ savedChange.label }}</span>
+        </button>
+      }
+
+      <button
+        type="button"
+        aria-label="Undo last change"
+        (click)="store.undo()"
+        [disabled]="store.changelog().length < 2"
+        class="px-4 py-2.5 text-slate hover:bg-gray-50 transition-colors flex items-center justify-center interactive-element disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed"
+        (mouseenter)="tooltipService.show($event, 'Undo last change')"
+        (mouseleave)="tooltipService.hide()"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          fill="currentColor"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"
+          />
+          <path
+            d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966a.25.25 0 0 0 .41-.192z"
+          />
+        </svg>
+      </button>
+    </div>
   }
     }
   </div>
 
-  <!-- Main Actions Tools / Contextual Close Action -->
+  <!-- Main Actions Tools / Contextual Portfolio Analysis Controls -->
   @if (store.isChartsModalOpen()) {
-    <div class="fixed top-4 right-6 z-160 flex items-center min-h-[38px]">
+    <nav
+      class="fixed top-4 right-6 z-160 flex items-center gap-4 min-h-[38px]"
+      aria-label="Portfolio analysis controls"
+    >
+      <div
+        class="flex items-center gap-1.5"
+        role="tablist"
+        aria-label="Portfolio visualization views"
+      >
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="store.activeChartIndex() === 0"
+          aria-label="View Portfolio Composition"
+          (click)="store.setActiveChartIndex(0)"
+          class="px-4 py-2 rounded-full text-[12px] tracking-wide transition-colors flex items-center gap-2 interactive-element"
+          [class.bg-slate/10]="store.activeChartIndex() === 0"
+          [class.text-slate]="store.activeChartIndex() === 0"
+          [class.font-black]="store.activeChartIndex() === 0"
+          [class.text-slate-600]="store.activeChartIndex() !== 0"
+          [class.font-bold]="store.activeChartIndex() !== 0"
+          [class.hover:text-slate]="store.activeChartIndex() !== 0"
+          [class.hover:bg-slate/5]="store.activeChartIndex() !== 0"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M0 0h1v15h15v1H0V0Zm14.817 3.113a.5.5 0 0 1 .07.704l-4.5 5.5a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61 4.15-5.073a.5.5 0 0 1 .704-.07Z"/>
+          </svg>
+          Portfolio Composition
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="store.activeChartIndex() === 1"
+          aria-label="View Projections"
+          (click)="store.setActiveChartIndex(1)"
+          class="px-4 py-2 rounded-full text-[12px] tracking-wide transition-colors flex items-center gap-2 interactive-element"
+          [class.bg-slate/10]="store.activeChartIndex() === 1"
+          [class.text-slate]="store.activeChartIndex() === 1"
+          [class.font-black]="store.activeChartIndex() === 1"
+          [class.text-slate-600]="store.activeChartIndex() !== 1"
+          [class.font-bold]="store.activeChartIndex() !== 1"
+          [class.hover:text-slate]="store.activeChartIndex() !== 1"
+          [class.hover:bg-slate/5]="store.activeChartIndex() !== 1"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M0 0h1v15h15v1H0V0Zm10 3.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V4.9l-3.613 4.417a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61L13.445 4H10.5a.5.5 0 0 1-.5-.5Z"/>
+          </svg>
+          Projections
+        </button>
+      </div>
+
       <button
         type="button"
         (click)="store.toggleCharts(false)"
-        class="btn-dismiss interactive-element"
-        aria-label="Close Portfolio Analysis"
+        aria-pressed="true"
+        class="px-5 py-2.5 rounded-full border border-slate bg-slate text-white shadow-sm text-[12px] font-black tracking-wide hover:bg-slate/90 transition-colors flex items-center gap-2 interactive-element"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          fill="currentColor"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 0h1v15h15v1H0V0Zm10 3.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V4.9l-3.613 4.417a.5.5 0 0 1-.74.037L7.06 6.767l-3.656 5.027a.5.5 0 0 1-.808-.588l4-5.5a.5.5 0 0 1 .758-.06l2.609 2.61L13.445 4H10.5a.5.5 0 0 1-.5-.5Z"
+          />
+        </svg>
+        Analysis
+      </button>
+
+      <button
+        type="button"
+        (click)="store.toggleCharts(false)"
+        (mouseenter)="tooltipService.show($event, 'Back to portfolio')"
+        (mouseleave)="tooltipService.hide()"
+        class="p-2.5 rounded-full border border-gray-200 bg-white/90 backdrop-blur shadow-sm text-slate hover:bg-gray-50 transition-colors flex items-center justify-center interactive-element"
+        aria-label="Back — Close Portfolio Analysis"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+          <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8z"/>
         </svg>
       </button>
-    </div>
+    </nav>
   } @else {
   <nav class="fixed top-4 right-6 z-160" aria-label="Application actions">
     <ul class="flex items-center gap-4 m-0 p-0 list-none">
@@ -225,36 +319,6 @@
           </button>
         </li>
 
-        <!-- Undo Action -->
-        <li>
-          <button
-            type="button"
-            aria-label="Undo last change"
-            (click)="store.undo()"
-            [disabled]="store.changelog().length < 2"
-            class="p-2.5 rounded-full border border-gray-200 bg-white/90 backdrop-blur shadow-sm text-slate hover:bg-gray-50 transition-colors flex items-center justify-center interactive-element disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed"
-            (mouseenter)="tooltipService.show($event, 'Undo last change')"
-            (mouseleave)="tooltipService.hide()"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              fill="currentColor"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"
-              />
-              <path
-                d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966a.25.25 0 0 0 .41-.192z"
-              />
-            </svg>
-          </button>
-        </li>
-
         <!-- Overflow Menu Trigger -->
         <li class="relative">
           <button
@@ -264,8 +328,6 @@
             [attr.aria-expanded]="isOverflowOpen()"
             (click)="toggleOverflow.emit($event)"
             class="p-2.5 rounded-full border border-gray-200 bg-white/90 backdrop-blur shadow-sm text-slate hover:bg-gray-50 transition-colors flex items-center justify-center interactive-element"
-            (mouseenter)="tooltipService.show($event, 'More options')"
-            (mouseleave)="tooltipService.hide()"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

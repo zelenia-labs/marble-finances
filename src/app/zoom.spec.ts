@@ -614,4 +614,51 @@ describe('App Component — Zoom Functionality', () => {
     expect(groups[1].missingMonths).toEqual([{ idx: 1, name: 'January' }]);
     expect(component.ghostRowHeight()).toBe(1600);
   });
+
+  it('should hide floating dock when viewport center is outside any real month board', async () => {
+    const month = {
+      id: 'm_nov_2025',
+      date: 'November 2025',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    mockStore.months.set([month]);
+    mockStore.monthsByYear.set([{ year: '2025', ytd: 0, items: [{ month, index: 0 }] }]);
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    for (const block of deferBlocks) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 1200, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 800, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const boardHost = document.getElementById('month-board-0')!;
+    const boardSection = (boardHost.querySelector('app-month-board > section') as HTMLElement) || boardHost;
+    Object.defineProperty(boardSection, 'offsetWidth', { value: 1000, configurable: true });
+    Object.defineProperty(boardSection, 'offsetHeight', { value: 800, configurable: true });
+    Object.defineProperty(boardSection, 'offsetLeft', { value: 0, configurable: true });
+    Object.defineProperty(boardSection, 'offsetTop', { value: 0, configurable: true });
+    Object.defineProperty(boardSection, 'offsetParent', { value: wrapper, configurable: true });
+
+    // Centered on real board -> focused
+    component.centerOnBoard(boardSection, false, undefined, 0);
+    expect(component.hasFocusedMonth()).toBe(true);
+
+    // Pan far away onto empty space / skeleton month -> unfocused
+    component.onWheel(new WheelEvent('wheel', { deltaX: 5000, deltaY: 5000 }));
+    expect(component.hasFocusedMonth()).toBe(false);
+
+    // Re-center on real board -> focused again
+    component.centerOnBoard(boardSection, false, undefined, 0);
+    expect(component.hasFocusedMonth()).toBe(true);
+  });
 });

@@ -17,10 +17,6 @@ export class AppHeaderComponent {
   isOverflowOpen = input<boolean>(false);
   saveStatus = signal<'saving' | 'saved'>('saved');
 
-  activeChartTitle = computed(() =>
-    this.store.activeChartIndex() === 1 ? 'Total Value & Projections' : 'Portfolio Composition',
-  );
-
   latestSavedChange = computed(() => {
     const changelog = this.store.changelog();
     const latest = changelog[changelog.length - 1];
@@ -64,4 +60,12 @@ export class AppHeaderComponent {
   exportData = output<void>();
   openSettings = output<void>();
   unloadData = output<void>();
+
+  onBrandClick(): void {
+    this.tooltipService.hide();
+    if (this.store.isChartsModalOpen()) {
+      this.store.toggleCharts(false);
+    }
+    this.jumpToLatest.emit();
+  }
 }

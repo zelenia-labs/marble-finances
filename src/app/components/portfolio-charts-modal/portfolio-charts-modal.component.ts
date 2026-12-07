@@ -4,10 +4,8 @@ import {
   computed,
   DestroyRef,
   effect,
-  ElementRef,
   inject,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import {
@@ -136,7 +134,6 @@ interface TimelineLabel {
 export class PortfolioChartsModalComponent {
   store = inject(FinanceStore);
   private destroyRef = inject(DestroyRef);
-  readonly carouselContainer = viewChild.required<ElementRef<HTMLDivElement>>('carouselContainer');
 
   private gradientCache = new Map<string, CanvasGradient>();
   private hoverRafId: number | null = null;
@@ -176,6 +173,14 @@ export class PortfolioChartsModalComponent {
         this.compositionChartArea.set(null);
         this.projectionChartArea.set(null);
       }
+    });
+
+    effect(() => {
+      this.activeIndex();
+      this.cancelPendingHoverFrame();
+      this.lastHoverKey = null;
+      this.activeTooltip.set(null);
+      this.focusedLabel.set('');
     });
   }
 
@@ -656,38 +661,6 @@ export class PortfolioChartsModalComponent {
       ],
     };
   });
-
-  onScroll(event: Event) {
-    const el = event.target as HTMLDivElement;
-    const width = el.clientWidth || window.innerWidth || 1;
-    const index = Math.round(el.scrollLeft / width);
-    if (this.activeIndex() !== index) {
-      this.cancelPendingHoverFrame();
-      this.lastHoverKey = null;
-      this.store.setActiveChartIndex(index);
-      this.activeTooltip.set(null);
-      this.focusedLabel.set('');
-    }
-  }
-
-  scrollTo(index: number) {
-    const el = this.carouselContainer().nativeElement;
-    const width = el.clientWidth || window.innerWidth || 1;
-    this.cancelPendingHoverFrame();
-    this.lastHoverKey = null;
-    this.store.setActiveChartIndex(index);
-    this.activeTooltip.set(null);
-    this.focusedLabel.set('');
-    el.scrollTo?.({ left: index * width, behavior: 'smooth' });
-  }
-
-  next() {
-    if (this.activeIndex() < 1) this.scrollTo(this.activeIndex() + 1);
-  }
-
-  prev() {
-    if (this.activeIndex() > 0) this.scrollTo(this.activeIndex() - 1);
-  }
 
   close() {
     this.store.toggleCharts(false);

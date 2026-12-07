@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   output,
 } from '@angular/core';
 import { SignedPercentPipe } from '../../pipes/signed-percent.pipe';
@@ -57,6 +58,7 @@ export class FloatingDockComponent {
   store = inject(FinanceStore);
   tooltipService = inject(TooltipService);
 
+  visible = input<boolean>(true);
   focusMonth = output<number>();
 
   summary = computed<ActiveMonthSummary | null>(() =>

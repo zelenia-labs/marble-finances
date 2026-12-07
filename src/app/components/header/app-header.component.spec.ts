@@ -18,6 +18,7 @@ describe('AppHeaderComponent', () => {
     changelog: ReturnType<typeof signal<{ id: string; label?: string; details?: string }[]>>;
     undo: ReturnType<typeof vi.fn>;
     toggleCharts: ReturnType<typeof vi.fn>;
+    setActiveChartIndex: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -30,6 +31,9 @@ describe('AppHeaderComponent', () => {
       changelog: signal([{ id: 'c1' }, { id: 'c2' }]),
       undo: vi.fn(),
       toggleCharts: vi.fn(),
+      setActiveChartIndex: vi.fn((idx: number) =>
+        mockStore.activeChartIndex.set(idx === 1 ? 1 : 0),
+      ),
     };
 
     await TestBed.configureTestingModule({
@@ -183,24 +187,65 @@ describe('AppHeaderComponent', () => {
     expect(heading.nativeElement.textContent.trim()).toBe('Portfolio Analysis');
 
     const breadcrumb = fixture.debugElement.query(By.css('[data-testid="analysis-chart-breadcrumb"]'));
-    expect(breadcrumb).not.toBeNull();
-    expect(breadcrumb.nativeElement.textContent.trim()).toBe('Portfolio Composition');
+    expect(breadcrumb).toBeNull();
 
-    mockStore.activeChartIndex.set(1);
+    const compTab = fixture.debugElement.query(
+      By.css('button[aria-label="View Portfolio Composition"]'),
+    );
+    const projTab = fixture.debugElement.query(By.css('button[aria-label="View Projections"]'));
+    expect(compTab).not.toBeNull();
+    expect(projTab).not.toBeNull();
+    expect(compTab.nativeElement.getAttribute('aria-selected')).toBe('true');
+    expect(compTab.nativeElement.classList.contains('bg-slate')).toBe(false);
+    expect(compTab.nativeElement.classList.contains('bg-slate/10')).toBe(true);
+    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('false');
+
+    const activeAnalysisBtn = fixture.debugElement.query(
+      By.css('nav[aria-label="Portfolio analysis controls"] button[aria-pressed="true"]'),
+    );
+    expect(activeAnalysisBtn).not.toBeNull();
+    expect(activeAnalysisBtn.nativeElement.classList.contains('bg-slate')).toBe(true);
+    expect(activeAnalysisBtn.nativeElement.textContent.trim()).toBe('Analysis');
+
+    projTab.nativeElement.click();
     fixture.detectChanges();
-    expect(breadcrumb.nativeElement.textContent.trim()).toBe('Total Value & Projections');
+    expect(mockStore.setActiveChartIndex).toHaveBeenCalledWith(1);
+    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('true');
+    expect(projTab.nativeElement.classList.contains('bg-slate/10')).toBe(true);
+    expect(projTab.nativeElement.classList.contains('bg-slate')).toBe(false);
 
     expect(fixture.debugElement.query(By.css('nav[aria-label="Timeline navigation"]'))).toBeNull();
     expect(fixture.debugElement.query(By.css('nav[aria-label="Application actions"]'))).toBeNull();
     expect(fixture.debugElement.query(By.css('[data-testid="header-save-status"]'))).toBeNull();
 
-    const closeBtn = fixture.debugElement.query(
-      By.css('button[aria-label="Close Portfolio Analysis"]'),
+    const backBtn = fixture.debugElement.query(
+      By.css('button[aria-label="Back — Close Portfolio Analysis"]'),
     );
-    expect(closeBtn).not.toBeNull();
-    expect(closeBtn.nativeElement.classList.contains('btn-dismiss')).toBe(true);
+    expect(backBtn).not.toBeNull();
+    expect(backBtn.nativeElement.textContent.trim()).toBe('');
+    expect(backBtn.query(By.css('svg'))).not.toBeNull();
 
-    closeBtn.nativeElement.click();
+    backBtn.nativeElement.click();
     expect(mockStore.toggleCharts).toHaveBeenCalledWith(false);
+  });
+
+  it('should jump to latest month when Marble Finances brand is clicked, and close charts if open', () => {
+    const jumpSpy = vi.fn();
+    component.jumpToLatest.subscribe(jumpSpy);
+
+    const brandBtn = fixture.debugElement.query(
+      By.css('button[aria-label="Marble Finances — Jump to latest month"]'),
+    );
+    expect(brandBtn).not.toBeNull();
+
+    brandBtn.nativeElement.click();
+    expect(mockStore.toggleCharts).not.toHaveBeenCalled();
+    expect(jumpSpy).toHaveBeenCalledTimes(1);
+
+    mockStore.isChartsModalOpen.set(true);
+    fixture.detectChanges();
+    brandBtn.nativeElement.click();
+    expect(mockStore.toggleCharts).toHaveBeenCalledWith(false);
+    expect(jumpSpy).toHaveBeenCalledTimes(2);
   });
 });

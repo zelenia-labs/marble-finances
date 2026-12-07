@@ -18,14 +18,14 @@
   />
 
   <!-- Active Month Quick-Read Floating Dock -->
-  <app-floating-dock (focusMonth)="focusMonthDetails($event)" />
+  <app-floating-dock [visible]="hasFocusedMonth()" (focusMonth)="focusMonthDetails($event)" />
 
   <!-- Bottom Viewport Scrim & Credits -->
   @if (store.months().length > 0) {
     <div class="viewport-edge-scrim viewport-edge-scrim--bottom" aria-hidden="true"></div>
     <footer
       aria-label="Application credits"
-      class="fixed bottom-5 left-6 z-90 hidden lg:flex items-center gap-1 text-[11px] font-bold tracking-wide text-slate-600 select-none pointer-events-none"
+      class="fixed bottom-4 left-6 z-90 min-h-[38px] hidden lg:flex items-center gap-1 text-[11px] font-bold tracking-wide text-slate-600 select-none pointer-events-none"
     >
       <span>&copy; {{ currentYear }}</span>
       <a
@@ -106,7 +106,9 @@
     widthClass="w-full max-w-md" [buttons]="deleteMonthButtons()" (dismiss)="store.closeDeleteMonthModal()">
   </app-modal>
 
-  <div #tooltipPopover popover="manual" role="tooltip"
+  <div #tooltipPopover popover="manual"
+    [attr.role]="tooltipService.getTooltipLabel()() ? 'tooltip' : null"
+    [attr.aria-hidden]="tooltipService.getTooltipLabel()() ? null : 'true'"
     class="fixed z-9999 pointer-events-none bg-white px-4 py-2 rounded-[14px] border border-gray-200/50 shadow-xl flex items-center gap-2"
     style="position: fixed; top: 0; left: 0; margin: 0; width: max-content">
 
