@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { AssetCategory, CashFlowItem, MonthRecord } from '../store/finance.store';
 import { TAILWIND_COLOR_MAP } from '../utils/color.util';
-import { formatFullMonthDate } from '../utils/date-format.util';
+import { buildContinuousTimeline, interpolateSeriesAcrossGaps } from '../utils/chart-timeline.util';
 
 export interface MonthStats {
   mtm: number;
@@ -255,7 +255,9 @@ export class FinanceCalculatorService {
   }
 
   formatChartData(months: MonthRecord[]) {
-    const labels = months.map((m) => formatFullMonthDate(m.date));
+    const slots = buildContinuousTimeline(months);
+    const labels = slots.map((s) => s.fullLabel);
+    const isRecorded = slots.map((s) => s.isRecorded);
 
     const categoryMap = new Map<string, { label: string; color: string }>();
     months.forEach((m) => {
@@ -272,10 +274,12 @@ export class FinanceCalculatorService {
     });
 
     const compositionDatasets = Array.from(categoryMap.entries()).map(([key, info], i) => {
-      const data = months.map((m) => {
-        const cat = m.assetCategories.find((c) => c.label.toLowerCase().trim() === key);
+      const rawData = slots.map((s) => {
+        if (!s.monthRecord) return null;
+        const cat = s.monthRecord.assetCategories.find((c) => c.label.toLowerCase().trim() === key);
         return cat ? cat.assets.reduce((sum, a) => sum + a.val, 0) : 0;
       });
+      const data = interpolateSeriesAcrossGaps(rawData);
       return {
         label: info.label,
         data,
@@ -286,7 +290,9 @@ export class FinanceCalculatorService {
       };
     });
 
-    const totalValueData = months.map((m) => this.sumAssets(m.assetCategories));
+    const totalValueData = slots.map((s) =>
+      s.monthRecord ? this.sumAssets(s.monthRecord.assetCategories) : null,
+    );
     const totalValueDataset = [
       {
         label: 'Total Value',
@@ -295,10 +301,11 @@ export class FinanceCalculatorService {
         backgroundColor: 'rgba(16, 185, 129, 0.2)',
         tension: 0.1,
         fill: 'origin',
+        spanGaps: true,
       },
     ];
 
-    return { labels, compositionDatasets, totalValueData, totalValueDataset };
+    return { labels, isRecorded, compositionDatasets, totalValueData, totalValueDataset };
   }
 
   /**

@@ -229,6 +229,36 @@ describe('FinanceStore: Unload Confirmation & Unsaved Changes', () => {
     expect(store.hasUnsavedChanges()).toBe(false);
     expect(store.months()).toEqual([]);
   });
+
+  it('should detect true divergence via baseline hash and clear hasUnsavedChanges when edits return to baseline', () => {
+    expect(store.hasUnsavedChanges()).toBe(false);
+    const originalMultiplier = store.marbleMultiplier();
+
+    store.setMarbleMultiplier(originalMultiplier + 500);
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.setMarbleMultiplier(originalMultiplier);
+    expect(store.hasUnsavedChanges()).toBe(false);
+
+    const originalVal = store.months()[0].assetCategories[0].assets[0].val;
+    store.executeForwardAction({
+      type: 'assetAmount',
+      monthIdx: 0,
+      idx: 0,
+      subIdx: 0,
+      value: originalVal + 10,
+    });
+    expect(store.hasUnsavedChanges()).toBe(true);
+
+    store.executeForwardAction({
+      type: 'assetAmount',
+      monthIdx: 0,
+      idx: 0,
+      subIdx: 0,
+      value: originalVal,
+    });
+    expect(store.hasUnsavedChanges()).toBe(false);
+  });
 });
 
 describe('FinanceStore: Computed Properties, Month Edits & Import', () => {

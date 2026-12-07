@@ -72,6 +72,25 @@
     }
   }
 
+  <!-- Bottom Viewport Scrim & Credits -->
+  @if (store.months().length > 0) {
+    <div class="viewport-edge-scrim viewport-edge-scrim--bottom" aria-hidden="true"></div>
+    <footer
+      aria-label="Application credits"
+      class="fixed bottom-5 left-6 z-90 hidden lg:flex items-center gap-1 text-[11px] font-bold tracking-wide text-slate-600 select-none pointer-events-none"
+    >
+      <span>&copy; {{ currentYear }}</span>
+      <a
+        href="https://github.com/zelenia-labs/marble-finances"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="font-black text-slate hover:underline underline-offset-4 pointer-events-auto interactive-element"
+      >
+        Zelenia Labs
+      </a>
+    </footer>
+  }
+
   <!-- Left Sidebar: High-Performance Timeline Navigation -->
   @defer (when store.isTimelineOpen()) {
   <app-timeline-panel (jumpTo)="jumpToTimelineIndex($event)"></app-timeline-panel>
@@ -129,7 +148,7 @@
 
   <!-- Unload Confirmation Modal -->
   <app-modal [isOpen]="store.isUnloadModalOpen()" [title]="'Unload Portfolio?'"
-    [description]="'You have unsaved changes in your portfolio. Would you like to download a backup before unloading?'"
+    [description]="'You have unsaved changes in your portfolio. Would you like to backup your portfolio before unloading?'"
     widthClass="w-full max-w-lg" [buttons]="unloadButtons()" (dismiss)="store.closeUnloadModal()">
   </app-modal>
 

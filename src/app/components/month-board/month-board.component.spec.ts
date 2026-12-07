@@ -65,11 +65,13 @@ describe('MonthBoardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the delete month button and prompt confirmation on click', () => {
+  it('should render the standardized delete month button and prompt confirmation on click', () => {
     const promptSpy = vi.spyOn(store, 'promptDeleteMonth');
     const deleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete January 2026"]'));
     expect(deleteBtn).not.toBeNull();
     expect(deleteBtn.nativeElement.getAttribute('type')).toBe('button');
+    expect(deleteBtn.nativeElement.classList.contains('btn-dismiss')).toBe(true);
+    expect(deleteBtn.nativeElement.classList.contains('btn-dismiss--lg')).toBe(true);
 
     deleteBtn.nativeElement.click();
     expect(mockTooltip.hide).toHaveBeenCalled();

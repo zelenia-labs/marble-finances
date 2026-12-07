@@ -67,6 +67,7 @@ export class App {
   tooltipService = inject(TooltipService);
   private destroyRef = inject(DestroyRef);
 
+  readonly currentYear = new Date().getFullYear();
   readonly mainArea = viewChild.required<ElementRef<HTMLElement>>('mainArea');
 
   revertButtons = computed<ModalButton[]>(() => [
@@ -77,7 +78,7 @@ export class App {
   unloadButtons = computed<ModalButton[]>(() => [
     { label: 'Cancel', type: 'secondary', action: () => this.store.closeUnloadModal() },
     { label: 'Unload', type: 'danger', action: () => this.store.confirmUnload(false) },
-    { label: 'Download & Unload', type: 'slate', action: () => this.store.confirmUnload(true) },
+    { label: 'Backup & Unload', type: 'slate', action: () => this.store.confirmUnload(true) },
   ]);
 
   deleteMonthDescription = computed(() => {

@@ -1,10 +1,32 @@
 <header class="contents">
-  <!-- Primary Application Navigation -->
-  <nav
-    class="fixed top-4 left-6 z-110 flex items-center"
-    aria-label="Timeline navigation"
+  @if (store.months().length > 0) {
+    <div class="viewport-edge-scrim viewport-edge-scrim--top" aria-hidden="true"></div>
+  }
+  <!-- Brand Identity & Primary Application Navigation -->
+  <div
+    class="fixed top-4 left-6 z-110 flex items-center gap-3.5"
     [class.hidden]="store.months().length === 0"
   >
+    <div class="flex items-center gap-2.5 select-none">
+      <img
+        ngSrc="favicon.png"
+        alt=""
+        width="24"
+        height="24"
+        class="rounded-[6px] shrink-0"
+      />
+      <span class="hidden md:inline text-[14px] font-black tracking-tight text-slate whitespace-nowrap">
+        Marble Finances
+      </span>
+    </div>
+
+    <span class="hidden md:block w-px h-5 bg-gray-300/70" aria-hidden="true"></span>
+
+    <nav
+      class="flex items-center"
+      aria-label="Timeline navigation"
+      [class.hidden]="store.months().length === 0"
+    >
     <ul
       class="flex items-center m-0 p-0 list-none border border-gray-200 bg-white/90 backdrop-blur rounded-full shadow-sm overflow-hidden"
     >
@@ -56,6 +78,33 @@
       </li>
     </ul>
   </nav>
+
+  @if (latestSavedChange(); as savedChange) {
+    <button
+      type="button"
+      data-testid="header-save-status"
+      (click)="toggleHistory.emit($event)"
+      (mouseenter)="tooltipService.show($event, savedChange.details || savedChange.label)"
+      (mouseleave)="tooltipService.hide()"
+      [attr.aria-label]="(saveStatus() === 'saving' ? 'Saving: ' : 'Saved: ') + (savedChange.details || savedChange.label)"
+      aria-live="polite"
+      class="hidden xl:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-gray-200/90 bg-white/85 backdrop-blur shadow-sm text-[11px] font-bold text-slate hover:bg-white transition-colors max-w-[300px] interactive-element"
+    >
+      <span
+        class="w-2 h-2 rounded-full shrink-0 transition-colors"
+        [class.bg-amber-400]="saveStatus() === 'saving'"
+        [class.animate-pulse]="saveStatus() === 'saving'"
+        [class.bg-emerald-500]="saveStatus() === 'saved'"
+        aria-hidden="true"
+      ></span>
+      <span class="text-slate-600 font-bold whitespace-nowrap">
+        {{ saveStatus() === 'saving' ? 'Saving' : 'Saved' }}
+      </span>
+      <span class="text-slate-300" aria-hidden="true">·</span>
+      <span class="font-black text-slate truncate">{{ savedChange.label }}</span>
+    </button>
+  }
+  </div>
 
   <!-- Main Actions Tools -->
   <nav class="fixed top-4 right-6 z-110" aria-label="Application actions">
@@ -192,6 +241,33 @@
               <button
                 type="button"
                 role="menuitem"
+                (click)="openSettings.emit()"
+                class="w-full text-left px-4 py-3 rounded-[16px] text-[13px] font-black tracking-wide text-slate hover:bg-gray-50 transition-colors flex items-center gap-3 interactive-element"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  fill="currentColor"
+                  viewBox="0 0 16 16"
+                  class="opacity-70"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"
+                  />
+                  <path
+                    d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.902 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115l.094-.319z"
+                  />
+                </svg>
+                Settings
+              </button>
+
+              <div class="h-px bg-gray-100 my-1 mx-2" role="separator"></div>
+
+              <button
+                type="button"
+                role="menuitem"
                 (click)="toggleHistory.emit($event)"
                 #changelogTrigger
                 class="w-full text-left px-4 py-3 rounded-[16px] text-[13px] font-black tracking-wide text-slate hover:bg-gray-50 transition-colors flex items-center gap-3 interactive-element"
@@ -212,6 +288,8 @@
                 </svg>
                 Version History
               </button>
+
+              <div class="h-px bg-gray-100 my-1 mx-2" role="separator"></div>
 
               <button
                 type="button"
@@ -235,35 +313,8 @@
                     d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"
                   />
                 </svg>
-                Save Backup
+                Backup Portfolio
               </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                (click)="openSettings.emit()"
-                class="w-full text-left px-4 py-3 rounded-[16px] text-[13px] font-black tracking-wide text-slate hover:bg-gray-50 transition-colors flex items-center gap-3 interactive-element"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  fill="currentColor"
-                  viewBox="0 0 16 16"
-                  class="opacity-70"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"
-                  />
-                  <path
-                    d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.902 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115l.094-.319z"
-                  />
-                </svg>
-                Settings & Theme
-              </button>
-
-              <div class="h-px bg-gray-100 my-1 mx-2"></div>
 
               <button
                 type="button"

@@ -160,6 +160,26 @@ describe('FinanceCalculatorService', () => {
     const chart = service.formatChartData(multiYear);
     expect(chart.compositionDatasets[0].backgroundColor).toBe('#A0AAB2');
   });
+
+  it('should expand sparse months proportionally, interpolate composition series, and emit nulls in totalValueData', () => {
+    const sparseMonths: MonthRecord[] = [
+      { ...sampleMonths[0], id: 'feb_2025', date: 'February 2025' },
+      { ...sampleMonths[1], id: 'oct_2025', date: 'October 2025' },
+    ];
+    const chart = service.formatChartData(sparseMonths);
+    expect(chart.labels).toHaveLength(9);
+    expect(chart.labels[0]).toBe('February 2025');
+    expect(chart.labels[8]).toBe('October 2025');
+    expect(chart.isRecorded).toEqual([true, false, false, false, false, false, false, false, true]);
+    expect(chart.totalValueData[0]).toBe(100);
+    expect(chart.totalValueData[4]).toBeNull();
+    expect(chart.totalValueData[8]).toBe(150);
+
+    const cashSeries = chart.compositionDatasets.find((d) => d.label === 'Cash')!.data;
+    expect(cashSeries[0]).toBe(20);
+    expect(cashSeries[4]).toBeCloseTo(22.5, 4);
+    expect(cashSeries[8]).toBe(25);
+  });
   it('should compute percentage change safely without division by zero', () => {
     expect(calculatePercentageChange(110, 100)).toBeCloseTo(10, 4);
     expect(calculatePercentageChange(75, 100)).toBeCloseTo(-25, 4);

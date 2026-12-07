@@ -10,6 +10,7 @@ import {
 import { FinanceCalculatorService, clampFlowAmountToBudget } from '../services/finance-calculator.service';
 import { FinanceMutationService } from '../services/finance-mutation.service';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
+import { computePortfolioHash } from '../utils/portfolio-hash.util';
 
 export interface Asset {
   id: string;
@@ -135,6 +136,7 @@ export interface MarbleFinancesState {
   revertTarget: ChangelogEntry | null;
   isRevertModalOpen: boolean;
   hasUnsavedChanges: boolean;
+  baselineHash: string;
   isUnloadModalOpen: boolean;
   deleteMonthIndex: number | null;
   isInitialLoading: boolean;
@@ -176,6 +178,7 @@ const initialState: MarbleFinancesState = {
   revertTarget: null,
   isRevertModalOpen: false,
   hasUnsavedChanges: false,
+  baselineHash: '',
   isUnloadModalOpen: false,
   deleteMonthIndex: null,
   isInitialLoading: true,
@@ -203,11 +206,17 @@ export const FinanceStore = signalStore(
       const changelog = persistence.loadChangelog();
       if (savedState) {
         const months = savedState.months ?? [];
+        const marbleMultiplier = savedState.marbleMultiplier ?? 1000;
+        const customColors = savedState.customColors ?? [];
+        const currentHash = computePortfolioHash(months, marbleMultiplier, customColors);
+        const baselineHash = savedState.baselineHash || currentHash;
         patchState(store, {
           ...savedState,
           changelog,
           activeTimelineIndex: Math.max(0, months.length - 1),
-          hasUnsavedChanges: savedState.hasUnsavedChanges ?? changelog.length > 0,
+          baselineHash,
+          hasUnsavedChanges:
+            savedState.hasUnsavedChanges ?? (currentHash !== baselineHash || changelog.length > 0),
           isInitialLoading: false,
         });
       } else {
@@ -216,12 +225,18 @@ export const FinanceStore = signalStore(
           patchState(store, { isInitialLoading: false });
           return;
         }
+        const baselineHash = computePortfolioHash(
+          DEMO_DATA.months,
+          DEMO_DATA.marbleMultiplier,
+          DEMO_DATA.customColors,
+        );
         patchState(store, {
           months: DEMO_DATA.months,
           marbleMultiplier: DEMO_DATA.marbleMultiplier,
           customColors: DEMO_DATA.customColors,
           changelog,
           activeTimelineIndex: Math.max(0, DEMO_DATA.months.length - 1),
+          baselineHash,
           hasUnsavedChanges: changelog.length > 0,
           isInitialLoading: false,
         });
@@ -234,6 +249,7 @@ export const FinanceStore = signalStore(
         marbleMultiplier: 1000,
         customColors: [],
         changelog: [],
+        baselineHash: '',
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
@@ -248,11 +264,13 @@ export const FinanceStore = signalStore(
         grossAnnual: '0', netAnnual: '0', netMonthly: '0',
         flow: [], assetCategories: [], actionItems: []
       };
+      const months = [freshMonth];
       patchState(store, {
-        months: [freshMonth],
+        months,
         marbleMultiplier: 1000,
         customColors: [],
         changelog: [],
+        baselineHash: computePortfolioHash(months, 1000, []),
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
@@ -260,22 +278,31 @@ export const FinanceStore = signalStore(
       });
     },
     exportData() {
+      const months = store.months();
+      const marbleMultiplier = store.marbleMultiplier();
+      const customColors = store.customColors();
       const state = {
-        months: store.months(),
-        marbleMultiplier: store.marbleMultiplier(),
-        customColors: store.customColors()
+        months,
+        marbleMultiplier,
+        customColors,
       };
       persistence.exportData(state);
-      patchState(store, { hasUnsavedChanges: false });
+      patchState(store, {
+        baselineHash: computePortfolioHash(months, marbleMultiplier, customColors),
+        hasUnsavedChanges: false,
+      });
     },
     async importData(file: File) {
       const data = (await persistence.importData(file)) as ImportedPortfolio | null;
       if (data && data.months) {
+        const marbleMultiplier = data.marbleMultiplier || 1000;
+        const customColors = data.customColors || [];
         patchState(store, {
           months: data.months,
-          marbleMultiplier: data.marbleMultiplier || 1000,
-          customColors: data.customColors || [],
+          marbleMultiplier,
+          customColors,
           changelog: [],
+          baselineHash: computePortfolioHash(data.months, marbleMultiplier, customColors),
           hasUnsavedChanges: false,
           isUnloadModalOpen: false,
           isInitialLoading: false,
@@ -284,11 +311,14 @@ export const FinanceStore = signalStore(
       }
     },
     importValidatedPortfolio(data: ImportedPortfolio) {
+      const marbleMultiplier = data.marbleMultiplier || 1000;
+      const customColors = data.customColors || [];
       patchState(store, {
         months: data.months,
-        marbleMultiplier: data.marbleMultiplier || 1000,
-        customColors: data.customColors || [],
+        marbleMultiplier,
+        customColors,
         changelog: [],
+        baselineHash: computePortfolioHash(data.months, marbleMultiplier, customColors),
         hasUnsavedChanges: false,
         isUnloadModalOpen: false,
         isImportModalOpen: false,
@@ -303,11 +333,18 @@ export const FinanceStore = signalStore(
         marbleMultiplier: store.marbleMultiplier(),
       });
       if (result.valid && result.portfolio) {
+        const marbleMultiplier = result.portfolio.marbleMultiplier || store.marbleMultiplier();
+        const customColors = result.portfolio.customColors || [];
         patchState(store, {
           months: result.portfolio.months,
-          marbleMultiplier: result.portfolio.marbleMultiplier || store.marbleMultiplier(),
-          customColors: result.portfolio.customColors || [],
+          marbleMultiplier,
+          customColors,
           changelog: [],
+          baselineHash: computePortfolioHash(
+            result.portfolio.months,
+            marbleMultiplier,
+            customColors,
+          ),
           hasUnsavedChanges: false,
           isUnloadModalOpen: false,
           isImportModalOpen: false,
@@ -345,6 +382,16 @@ export const FinanceStore = signalStore(
         importInitialFileName: '',
       });
     },
+    reconcileUnsavedState() {
+      const baseline = store.baselineHash();
+      if (!baseline) return;
+      const current = computePortfolioHash(
+        store.months(),
+        store.marbleMultiplier(),
+        store.customColors(),
+      );
+      patchState(store, { hasUnsavedChanges: current !== baseline });
+    },
     recordChange(label: string, details?: string) {
       const entry: ChangelogEntry = {
         id: 'cl_' + Date.now() + Math.random().toString(36).substring(2, 9),
@@ -362,12 +409,18 @@ export const FinanceStore = signalStore(
       const cl = store.changelog();
       if (cl.length < 2) return;
       const prev = cl[cl.length - 2];
+      const months = structuredClone(prev.months);
+      const customColors = [...prev.customColors];
+      const baseline = store.baselineHash();
+      const hasUnsavedChanges = baseline
+        ? computePortfolioHash(months, prev.multiplier, customColors) !== baseline
+        : true;
       patchState(store, {
-        months: structuredClone(prev.months),
+        months,
         marbleMultiplier: prev.multiplier,
-        customColors: [...prev.customColors],
+        customColors,
         changelog: cl.slice(0, -1),
-        hasUnsavedChanges: true,
+        hasUnsavedChanges,
       });
     },
     confirmRevert() {
@@ -376,14 +429,20 @@ export const FinanceStore = signalStore(
       const cl = store.changelog();
       const idx = cl.findIndex((h) => h.id === target.id);
       if (idx === -1) return;
+      const months = structuredClone(target.months);
+      const customColors = [...target.customColors];
+      const baseline = store.baselineHash();
+      const hasUnsavedChanges = baseline
+        ? computePortfolioHash(months, target.multiplier, customColors) !== baseline
+        : true;
       patchState(store, {
-        months: structuredClone(target.months),
+        months,
         marbleMultiplier: target.multiplier,
-        customColors: [...target.customColors],
+        customColors,
         changelog: cl.slice(0, idx + 1),
         isRevertModalOpen: false,
         revertTarget: null,
-        hasUnsavedChanges: true,
+        hasUnsavedChanges,
       });
     },
     setAutoApplyForward(val: boolean) { patchState(store, { autoApplyForward: val }); },
@@ -419,6 +478,7 @@ export const FinanceStore = signalStore(
         };
         const label = actionLabels[action.type] || 'Updated Portfolio';
         store.recordChange(label, `${label} in ${monthDate}`);
+        store.reconcileUnsavedState();
       }
     },
   })),
@@ -442,6 +502,7 @@ export const FinanceStore = signalStore(
         months: mutation.duplicateMonth(state.months, sourceIdx, customDate)
       }));
       store.recordChange('Duplicated Month', `Created a copy of ${store.months()[sourceIdx].date}`);
+      store.reconcileUnsavedState();
     },
   })),
   // Block 4: Domain Events dependent on Block 3 Mutation Entry point
@@ -473,13 +534,18 @@ export const FinanceStore = signalStore(
         return { months };
       });
       store.recordChange('Added Checklist Item');
+      store.reconcileUnsavedState();
     },
     updateActionItem(monthIdx: number, id: string, label: string) {
       patchState(store, (s) => {
         const months = structuredClone(s.months);
         const item = months[monthIdx].actionItems.find((i) => i.id === id);
         if (item) item.label = label;
-        return { months, hasUnsavedChanges: true };
+        const baseline = s.baselineHash;
+        const hasUnsavedChanges = baseline
+          ? computePortfolioHash(months, s.marbleMultiplier, s.customColors) !== baseline
+          : true;
+        return { months, hasUnsavedChanges };
       });
     },
     deleteActionItem(monthIdx: number, id: string) {
@@ -489,6 +555,7 @@ export const FinanceStore = signalStore(
         return { months };
       });
       store.recordChange('Deleted Checklist Item');
+      store.reconcileUnsavedState();
     },
     reorderAssets(monthIdx: number, fromIdx: number, toIdx: number) {
       patchState(store, (s) => {
@@ -498,6 +565,7 @@ export const FinanceStore = signalStore(
         return { months };
       });
       store.recordChange('Reordered Categories');
+      store.reconcileUnsavedState();
     },
     moveSubAsset(monthIdx: number, fromCatIdx: number, fromSubIdx: number, toCatIdx: number, toSubIdx: number) {
       patchState(store, (s) => {
@@ -507,12 +575,21 @@ export const FinanceStore = signalStore(
         return { months };
       });
       store.recordChange('Moved Asset');
+      store.reconcileUnsavedState();
     },
   })),
   // Block 6: UI State & Modals
   withMethods((store) => ({
     setSettingsOpen(isOpen: boolean) { patchState(store, { isSettingsOpen: isOpen }); },
-    setMarbleMultiplier(val: number) { patchState(store, { marbleMultiplier: val, hasUnsavedChanges: true }); },
+    setMarbleMultiplier(val: number) {
+      patchState(store, (s) => {
+        const baseline = s.baselineHash;
+        const hasUnsavedChanges = baseline
+          ? computePortfolioHash(s.months, val, s.customColors) !== baseline
+          : true;
+        return { marbleMultiplier: val, hasUnsavedChanges };
+      });
+    },
     setAssetsGridSize(val: number) { patchState(store, { assetsGridSize: val }); },
     setFlowGridSize(val: number) { patchState(store, { flowGridSize: val }); },
     toggleFlowPanel() { patchState(store, (s) => ({ isFlowPanelOpen: !s.isFlowPanelOpen })); },
@@ -548,12 +625,19 @@ export const FinanceStore = signalStore(
     selectColorRef(color: string) { patchState(store, { newAssetColor: color, addModalMode: 'palette' as const }); },
     confirmCustomColor() {
       const color = store.tempCustomColor();
-      patchState(store, (s) => ({
-        customColors: [...s.customColors, color],
-        newAssetColor: color,
-        addModalMode: 'palette' as const,
-        hasUnsavedChanges: true,
-      }));
+      patchState(store, (s) => {
+        const customColors = [...s.customColors, color];
+        const baseline = s.baselineHash;
+        const hasUnsavedChanges = baseline
+          ? computePortfolioHash(s.months, s.marbleMultiplier, customColors) !== baseline
+          : true;
+        return {
+          customColors,
+          newAssetColor: color,
+          addModalMode: 'palette' as const,
+          hasUnsavedChanges,
+        };
+      });
     },
     openAddModal(monthIdx: number, type: 'asset' | 'flow-expense' | 'flow-savings' | 'breakdown' = 'asset', parentIdx: number | null = null) {
       patchState(store, { isAddModalOpen: true, addModalType: type, activeModalMonthIndex: monthIdx, addBreakdownParentIndex: parentIdx });
@@ -684,6 +768,7 @@ export const FinanceStore = signalStore(
         isCompareRibbonVisible: clearCompare ? false : store.isCompareRibbonVisible(),
       });
       store.recordChange('Deleted Month', `Removed ${removed.date}`);
+      store.reconcileUnsavedState();
     },
   })),
   withComputed((store, calculator = inject(FinanceCalculatorService)) => ({
@@ -703,6 +788,7 @@ export const FinanceStore = signalStore(
           flowGridSize: store.flowGridSize(),
           customColors: store.customColors(),
           hasUnsavedChanges: store.hasUnsavedChanges(),
+          baselineHash: store.baselineHash(),
         };
         persistence.saveMainState(state);
       });

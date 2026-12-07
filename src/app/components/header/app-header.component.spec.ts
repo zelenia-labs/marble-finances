@@ -2,7 +2,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipService } from '../../services/tooltip.service';
 import { FinanceStore } from '../../store/finance.store';
 import { AppHeaderComponent } from './app-header.component';
@@ -13,11 +13,12 @@ describe('AppHeaderComponent', () => {
   let mockStore: {
     months: ReturnType<typeof signal<unknown[]>>;
     isTimelineOpen: ReturnType<typeof signal<boolean>>;
-    changelog: ReturnType<typeof signal<unknown[]>>;
+    changelog: ReturnType<typeof signal<{ id: string; label?: string; details?: string }[]>>;
     undo: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     mockStore = {
       months: signal([{ id: 'm1', date: 'January 2024' }]),
       isTimelineOpen: signal(false),
@@ -39,6 +40,10 @@ describe('AppHeaderComponent', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('should hide navigation and actions when portfolio has no months', () => {
     mockStore.months.set([]);
     fixture.detectChanges();
@@ -48,6 +53,17 @@ describe('AppHeaderComponent', () => {
 
     const addBtn = fixture.debugElement.query(By.css('nav[aria-label="Application actions"] button'));
     expect(addBtn).toBeNull();
+    expect(fixture.debugElement.query(By.css('.viewport-edge-scrim--top'))).toBeNull();
+  });
+
+  it('should render the reusable top gradient scrim and Marble Finances branding when portfolio has months', () => {
+    const scrim = fixture.debugElement.query(By.css('.viewport-edge-scrim.viewport-edge-scrim--top'));
+    expect(scrim).not.toBeNull();
+    expect(scrim.nativeElement.getAttribute('aria-hidden')).toBe('true');
+
+    const icon = fixture.debugElement.query(By.css('img[src*="favicon.png"]'));
+    expect(icon).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Marble Finances');
   });
 
   it('should emit action outputs and call undo when clicked', () => {
@@ -104,15 +120,50 @@ describe('AppHeaderComponent', () => {
 
     const menuItems = fixture.debugElement.queryAll(By.css('[role="menuitem"]'));
     expect(menuItems.length).toBe(4);
+    expect(menuItems.map((el) => el.nativeElement.textContent.trim())).toEqual([
+      'Settings',
+      'Version History',
+      'Backup Portfolio',
+      'Unload Portfolio',
+    ]);
+    expect(fixture.debugElement.queryAll(By.css('[role="menu"] [role="separator"]')).length).toBe(2);
 
     menuItems[0].nativeElement.click();
     menuItems[1].nativeElement.click();
     menuItems[2].nativeElement.click();
     menuItems[3].nativeElement.click();
 
+    expect(settingsSpy).toHaveBeenCalledTimes(1);
     expect(historySpy).toHaveBeenCalledTimes(1);
     expect(exportSpy).toHaveBeenCalledTimes(1);
-    expect(settingsSpy).toHaveBeenCalledTimes(1);
     expect(unloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render the saved indicator matching Version History label and transition from Saving to Saved', () => {
+    expect(fixture.debugElement.query(By.css('[data-testid="header-save-status"]'))).toBeNull();
+
+    mockStore.changelog.set([
+      {
+        id: 'cl_1',
+        label: 'Updated asset balance',
+        details: 'Updated asset balance in October 2026',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const pill = fixture.debugElement.query(By.css('[data-testid="header-save-status"]'));
+    expect(pill).not.toBeNull();
+    expect(pill.nativeElement.textContent).toContain('Saving');
+    expect(pill.nativeElement.textContent).toContain('Updated asset balance');
+
+    vi.advanceTimersByTime(300);
+    fixture.detectChanges();
+    expect(pill.nativeElement.textContent).toContain('Saved');
+    expect(pill.nativeElement.textContent).toContain('Updated asset balance');
+
+    const historySpy = vi.fn();
+    component.toggleHistory.subscribe(historySpy);
+    pill.nativeElement.click();
+    expect(historySpy).toHaveBeenCalledTimes(1);
   });
 });

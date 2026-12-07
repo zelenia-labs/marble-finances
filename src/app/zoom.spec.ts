@@ -261,7 +261,7 @@ describe('App Component — Zoom Functionality', () => {
     expect(component.isOverflowOpen()).toBe(false);
   });
 
-  it('should render unload confirmation modal and handle Cancel, Unload, and Download & Unload actions', () => {
+  it('should render unload confirmation modal and handle Cancel, Unload, and Backup & Unload actions', () => {
     mockStore.isUnloadModalOpen.set(true);
     fixture.detectChanges();
 
@@ -274,13 +274,13 @@ describe('App Component — Zoom Functionality', () => {
     const buttons = unloadModal!.queryAll(By.css('button'));
     const cancelBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Cancel');
     const unloadBtn = buttons.find((b) => b.nativeElement.textContent.trim() === 'Unload');
-    const downloadAndUnloadBtn = buttons.find(
-      (b) => b.nativeElement.textContent.trim() === 'Download & Unload',
+    const backupAndUnloadBtn = buttons.find(
+      (b) => b.nativeElement.textContent.trim() === 'Backup & Unload',
     );
 
     expect(cancelBtn).toBeDefined();
     expect(unloadBtn).toBeDefined();
-    expect(downloadAndUnloadBtn).toBeDefined();
+    expect(backupAndUnloadBtn).toBeDefined();
 
     cancelBtn!.triggerEventHandler('click', null);
     expect(mockStore.closeUnloadModal).toHaveBeenCalledTimes(1);
@@ -288,7 +288,7 @@ describe('App Component — Zoom Functionality', () => {
     unloadBtn!.triggerEventHandler('click', null);
     expect(mockStore.confirmUnload).toHaveBeenCalledWith(false);
 
-    downloadAndUnloadBtn!.triggerEventHandler('click', null);
+    backupAndUnloadBtn!.triggerEventHandler('click', null);
     expect(mockStore.confirmUnload).toHaveBeenCalledWith(true);
   });
 
@@ -521,5 +521,33 @@ describe('App Component — Zoom Functionality', () => {
     Object.defineProperty(mainEl, 'clientWidth', { value: 500, configurable: true });
     window.dispatchEvent(new Event('resize'));
     expect(12000 * component.scale()).toBeLessThanOrEqual(500);
+  });
+
+  it('should render bottom viewport scrim and Zelenia credits only when portfolio has months', () => {
+    expect(fixture.debugElement.query(By.css('.viewport-edge-scrim--bottom'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('footer[aria-label="Application credits"]'))).toBeNull();
+
+    mockStore.months.set([
+      {
+        id: 'm1',
+        date: 'March 2026',
+        grossAnnual: '100',
+        netAnnual: '80',
+        netMonthly: '6',
+        flow: [],
+        assetCategories: [],
+        actionItems: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const bottomScrim = fixture.debugElement.query(By.css('.viewport-edge-scrim.viewport-edge-scrim--bottom'));
+    expect(bottomScrim).not.toBeNull();
+    expect(bottomScrim.nativeElement.getAttribute('aria-hidden')).toBe('true');
+
+    const footer = fixture.debugElement.query(By.css('footer[aria-label="Application credits"]'));
+    expect(footer).not.toBeNull();
+    expect(footer.nativeElement.textContent).toContain(`© ${new Date().getFullYear()}`);
+    expect(footer.nativeElement.textContent).toContain('Zelenia Labs');
   });
 });

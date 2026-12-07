@@ -208,4 +208,75 @@ describe('PortfolioChartsModalComponent', () => {
     component.onEscape();
     expect(mockStore.toggleCharts).toHaveBeenCalledWith(false);
   });
+
+  it('should expand intra-year gaps proportionally and mark missing months in projections', () => {
+    monthsSignal.set([
+      {
+        ...monthsSignal()[0],
+        id: 'feb_2025',
+        date: 'February 2025',
+      },
+      {
+        ...monthsSignal()[1],
+        id: 'oct_2025',
+        date: 'October 2025',
+      },
+    ]);
+    isChartsModalOpenSignal.set(true);
+    fixture.detectChanges();
+
+    expect(component.hasMissingMonths()).toBe(true);
+    expect(fixture.nativeElement.textContent).not.toContain('Unrecorded months (interpolated)');
+    const histLabels = component.historicalTimelineLabels();
+    expect(histLabels).toHaveLength(9);
+    expect(histLabels[0].isRecorded).toBe(true);
+    expect(histLabels[1].isRecorded).toBe(false);
+    expect(histLabels[8].isRecorded).toBe(true);
+
+    const projections = component.projectionDataConfig();
+    const upper = projections.datasets[0].data as (number | null)[];
+    expect(upper[0]).toBe(50000);
+    expect(upper[4]).toBeNull();
+    expect(upper[8]).toBe(57000);
+  });
+
+  it('should include missing intermediate years and suppress cramped leading partial-year labels', () => {
+    monthsSignal.set([
+      { ...monthsSignal()[0], id: 'nov_2020', date: 'November 2020' },
+      { ...monthsSignal()[0], id: 'jan_2022', date: 'January 2022' },
+      { ...monthsSignal()[1], id: 'apr_2022', date: 'April 2022' },
+    ]);
+    component.compositionChartArea.set({ left: 40, width: 900 });
+    fixture.detectChanges();
+
+    const histLabels = component.historicalTimelineLabels();
+    expect(histLabels).toHaveLength(18);
+    expect(histLabels.filter((l) => l.year === 2021)).toHaveLength(12);
+    // 2 months between Nov 2020 and Jan 2021 at 50px/month -> 100px >= 64px,
+    // verify collision suppression when narrow (e.g. 300px -> ~16.7px/month)
+    component.compositionChartArea.set({ left: 40, width: 300 });
+    fixture.detectChanges();
+    const narrowLabels = component.historicalTimelineLabels();
+    expect(narrowLabels[0].showYearLabel).toBe(false);
+    expect(narrowLabels[2].showYearLabel).toBe(true);
+  });
+
+  it('should configure native cached section gradients, zero-duration active transitions, and white hover borders', () => {
+    const composition = component.compositionData();
+    const firstDataset = composition.datasets[0];
+    expect(typeof firstDataset.backgroundColor).toBe('function');
+    expect(firstDataset.borderColor).toBe('#10B981');
+    expect(firstDataset.borderWidth).toBe(2.5);
+    expect(firstDataset.pointHoverBorderColor).toBe('#FFFFFF');
+    expect(firstDataset.pointHoverBorderWidth).toBe(2.5);
+    expect(component.stackedPlugins.some((p) => p.id === 'stackedSectionGradient')).toBe(false);
+    expect(component.stackedPlugins.some((p) => p.id === 'gapBand_composition')).toBe(false);
+    expect(component.stackedOptions.transitions?.['active']?.animation).toEqual({ duration: 0 });
+    expect(component.lineOptions.transitions?.['active']?.animation).toEqual({ duration: 0 });
+
+    const projections = component.projectionDataConfig();
+    expect(projections.datasets[0].pointHoverBorderColor).toBe('#FFFFFF');
+    expect(projections.datasets[1].pointHoverBorderColor).toBe('#FFFFFF');
+    expect(projections.datasets[2].pointHoverBorderColor).toBe('#FFFFFF');
+  });
 });

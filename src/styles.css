@@ -383,6 +383,14 @@ input[type=number] {
   width: 16px;
   height: 16px;
 }
+.btn-dismiss--lg {
+  width: 56px;
+  height: 56px;
+}
+.btn-dismiss--lg svg {
+  width: 24px;
+  height: 24px;
+}
 .interactive-element:focus-visible {
   outline: 2px solid var(--color-slate);
   outline-offset: 2px;
@@ -395,6 +403,40 @@ input[type=number] {
 .btn-dismiss:focus-visible {
   outline: 2px solid var(--color-slate);
   outline-offset: 2px;
+}
+
+/* ── Viewport Edge Scrim ── */
+/* Reusable top/bottom canvas fade behind floating chrome (header, summary dock, footer). */
+.viewport-edge-scrim {
+  --scrim-direction: to bottom;
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 108px;
+  z-index: 85;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--scrim-direction),
+    var(--color-canvas) 0%,
+    color-mix(in srgb, var(--color-canvas) 94%, transparent) 38%,
+    color-mix(in srgb, var(--color-canvas) 68%, transparent) 66%,
+    color-mix(in srgb, var(--color-canvas) 22%, transparent) 86%,
+    transparent 100%
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  mask-image: linear-gradient(var(--scrim-direction), black 0%, black 52%, transparent 100%);
+  -webkit-mask-image: linear-gradient(var(--scrim-direction), black 0%, black 52%, transparent 100%);
+}
+
+.viewport-edge-scrim--top {
+  top: 0;
+  --scrim-direction: to bottom;
+}
+
+.viewport-edge-scrim--bottom {
+  bottom: 0;
+  --scrim-direction: to top;
 }
 
 /* ── Popover Transitions ── */

@@ -52,13 +52,13 @@ test.describe('Canvas Interactions, History & Compare', () => {
     await expect(page.locator('app-comparison-overlay')).toBeVisible();
   });
 
-  test('should export portfolio JSON backup via Save Backup menu item', async ({ page }) => {
+  test('should export portfolio JSON backup via Backup Portfolio menu item', async ({ page }) => {
     const portfolio = new PortfolioPage(page);
     await expect(portfolio.firstMonthBoard()).toBeVisible();
 
     await portfolio.openOverflowMenu();
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('menuitem', { name: /Save Backup/i }).click();
+    await page.getByRole('menuitem', { name: /Backup Portfolio/i }).click();
     const download = await downloadPromise;
 
     expect(download.suggestedFilename()).toMatch(/\.json$/);

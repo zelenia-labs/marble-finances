@@ -91,6 +91,7 @@ export function createMockFinanceStore(overrides: Record<string, unknown> = {}) 
     importInitialFileName: signal(''),
     chartData: signal({
       labels: [],
+      isRecorded: [],
       compositionDatasets: [],
       totalValueData: [],
       totalValueDataset: [],
