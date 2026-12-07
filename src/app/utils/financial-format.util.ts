@@ -7,8 +7,17 @@ const EXACT_USD_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 });
 
+function formatCompactScaled(scaled: number, suffix: 'K' | 'M'): string {
+  const rounded = Math.round((scaled + Number.EPSILON) * 100) / 100;
+  const formatted = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(2).replace(/\.?0+$/, '');
+  return `${formatted}${suffix}`;
+}
+
 /**
- * Formats a marble count as a compact human-readable USD string (e.g. $500, $25K, $1.5M).
+ * Formats a marble count as a compact human-readable USD string (e.g. $500, $25K, $5.37K, $1.5M),
+ * preserving up to 2 significant decimal places for scaled values.
  */
 export function formatHumanUSD(marbles: number, multiplier: number): string {
   if (!Number.isFinite(marbles) || !Number.isFinite(multiplier)) {
@@ -19,12 +28,10 @@ export function formatHumanUSD(marbles: number, multiplier: number): string {
   const sign = val < 0 ? '-' : '';
 
   if (abs >= 1_000_000) {
-    const m = abs / 1_000_000;
-    return `${sign}$${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+    return `${sign}$${formatCompactScaled(abs / 1_000_000, 'M')}`;
   }
   if (abs >= 1_000) {
-    const k = abs / 1_000;
-    return `${sign}$${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+    return `${sign}$${formatCompactScaled(abs / 1_000, 'K')}`;
   }
   const rounded = Math.round(abs);
   if (rounded === 0) return '$0';

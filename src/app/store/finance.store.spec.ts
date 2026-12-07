@@ -260,7 +260,8 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
   it('should format human-readable USD amounts accurately across scales', () => {
     expect(formatHumanUSD(0.5, 1000)).toBe('$500');
     expect(formatHumanUSD(25, 1000)).toBe('$25K');
-    expect(formatHumanUSD(2.99, 1000)).toBe('$3.0K');
+    expect(formatHumanUSD(2.99, 1000)).toBe('$2.99K');
+    expect(formatHumanUSD(5.37, 1000)).toBe('$5.37K');
     expect(formatHumanUSD(1500, 1000)).toBe('$1.5M');
   });
 

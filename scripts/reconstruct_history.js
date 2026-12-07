@@ -37,7 +37,7 @@ for (let i = months.length - 1; i > 0; i--) {
           prevAsset.val = asset.val;
         }
       } else if (cat.label === 'Investments' || cat.label === 'Retirement') {
-        // Market growth reconstruction
+        // Investments growth reconstruction
         // current = prev * (1 + rate)  => prev = current / (1 + rate)
         prevAsset.val = asset.val / (1 + rate);
       } else if (cat.label === 'Tangible' && asset.label.includes('Residence')) {
@@ -54,4 +54,4 @@ for (let i = months.length - 1; i > 0; i--) {
 
 fs.writeFileSync(dbPath, JSON.stringify(db, null, 2));
 console.log('Successfully reconstructed historical months working backwards from ideal state.');
-console.log('Logic applied: Market growth (-1% to +4%) on Inv/Ret, and Savings Accrual on Cash.');
+console.log('Logic applied: Investments growth (-1% to +4%) on Inv/Ret, and Savings Accrual on Cash.');

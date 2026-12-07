@@ -19,7 +19,7 @@ data.months.forEach((month, idx) => {
             }
         }
         
-        // 3. Add simulated Market Growth to Investments/Retirement (0.1% - 0.5% per month)
+        // 3. Add simulated Investments Growth to Investments/Retirement (0.1% - 0.5% per month)
         if (category.label === 'Investments' || category.label === 'Retirement') {
             category.assets.forEach(asset => {
                 const growthRate = 1 + (idx * (0.002 + Math.random() * 0.003));
