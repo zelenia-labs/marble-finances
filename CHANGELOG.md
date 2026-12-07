@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/zelenia-labs/marble-finances/compare/v1.1.2...v2.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* redesign portfolio analysis, lock past months, and unify navigation ([#25](https://github.com/zelenia-labs/marble-finances/issues/25))
+
+### Features
+
+* redesign portfolio analysis, lock past months, and unify navigation ([#25](https://github.com/zelenia-labs/marble-finances/issues/25)) ([8e2ced7](https://github.com/zelenia-labs/marble-finances/commit/8e2ced7d975f34c5c48ca983645ea6bd9015364c))
+
 ## [1.1.2](https://github.com/zelenia-labs/marble-finances/compare/v1.1.1...v1.1.2) (2026-12-06)
 
 
