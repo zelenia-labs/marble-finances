@@ -95,4 +95,20 @@ describe('MonthBoardComponent', () => {
     });
     expect(store.months()[0].date).toBe('March 2026');
   });
+
+  it('should render Net Worth Summary for wealth ratios and value vault without Monthly Metrics heading', () => {
+    const summarySection = fixture.debugElement.query(
+      By.css('[data-testid="net-worth-summary-section"]'),
+    );
+    expect(summarySection).not.toBeNull();
+    const sectionHeading = summarySection.query(By.css('h2'));
+    expect(sectionHeading.nativeElement.textContent.trim()).toBe('Net Worth Summary');
+    expect(summarySection.nativeElement.textContent).not.toContain('Monthly Metrics');
+    expect(
+      summarySection.query(By.css('[data-testid="cash-investments-ratio"]')),
+    ).not.toBeNull();
+    expect(
+      summarySection.query(By.css('[data-testid="savings-expenses-ratio"]')),
+    ).toBeNull();
+  });
 });

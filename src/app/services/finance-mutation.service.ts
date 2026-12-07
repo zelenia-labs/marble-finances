@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Asset, AssetCategory, CashFlowItem, ForwardAction, MonthRecord } from '../store/finance.store';
 import { FULL_MONTH_NAMES, formatFullMonthDate, getMonthIndex } from '../utils/date-format.util';
+import { clampFlowAmountToBudget } from './finance-calculator.service';
 
 @Injectable({
   providedIn: 'root',
@@ -8,12 +9,20 @@ import { FULL_MONTH_NAMES, formatFullMonthDate, getMonthIndex } from '../utils/d
 export class FinanceMutationService {
   applyMutation(months: MonthRecord[], idx: number, action: ForwardAction, isCascade = false): void {
     if (action.type === 'flowAmount') {
-      const item = isCascade
-        ? months[idx].flow.find((f) => f.id === action.targetId)
-        : months[idx].flow[action.idx];
-      if (item)
-        item.val =
+      const targetIdx = isCascade
+        ? months[idx].flow.findIndex((f) => f.id === action.targetId)
+        : action.idx;
+      const item = targetIdx >= 0 ? months[idx].flow[targetIdx] : undefined;
+      if (item) {
+        const parsed =
           typeof action.value === 'string' ? parseFloat(action.value) : (action.value as number);
+        item.val = clampFlowAmountToBudget(
+          months[idx].flow,
+          months[idx].netMonthly,
+          parsed,
+          targetIdx,
+        ).clampedVal;
+      }
     } else if (action.type === 'flowLabel') {
       const item = isCascade
         ? months[idx].flow.find((f) => f.id === action.targetId)
@@ -70,11 +79,13 @@ export class FinanceMutationService {
         : months[idx].assetCategories[action.idx];
       if (asset) asset.assets.push(structuredClone(action.value as Asset));
     } else if (action.type === 'addFlow') {
-      if (isCascade) {
-        months[idx].flow.push(structuredClone(action.value as CashFlowItem));
-      } else {
-        months[idx].flow.push(action.value as CashFlowItem);
-      }
+      const candidate = structuredClone(action.value as CashFlowItem);
+      candidate.val = clampFlowAmountToBudget(
+        months[idx].flow,
+        months[idx].netMonthly,
+        candidate.val,
+      ).clampedVal;
+      months[idx].flow.push(candidate);
     } else if (action.type === 'deleteCategory') {
       months[idx].assetCategories = months[idx].assetCategories.filter(
         (a) => a.id !== action.targetId,

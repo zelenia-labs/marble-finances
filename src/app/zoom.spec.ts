@@ -466,4 +466,60 @@ describe('App Component — Zoom Functionality', () => {
     expect(wrapper.style.transform).toBe('translate(36px, 111.6px) scale(0.564)');
     expect(component.canvasTransform()).toContain('scale(0.564)');
   });
+
+  it('should scale ultra-wide month boards below 0.08 in centerOnBoard and below 0.12 in focusMonthDetails without overflowing viewport', async () => {
+    const mJan = {
+      id: 'm1',
+      date: 'January 2026',
+      grossAnnual: '100',
+      netAnnual: '80',
+      netMonthly: '6',
+      flow: [],
+      assetCategories: [],
+      actionItems: [],
+    };
+    mockStore.months.set([mJan]);
+    mockStore.monthsByYear.set([
+      {
+        year: '2026',
+        ytd: 0,
+        items: [{ month: mJan, index: 0 }],
+      },
+    ]);
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+
+    const mainEl = component.mainArea().nativeElement;
+    Object.defineProperty(mainEl, 'clientWidth', { value: 800, configurable: true });
+    Object.defineProperty(mainEl, 'clientHeight', { value: 900, configurable: true });
+    const wrapper = mainEl.querySelector('#canvas-wrapper') as HTMLElement;
+
+    const boardHost = document.getElementById('month-board-0')!;
+    const boardSection = boardHost.querySelector('app-month-board > section') as HTMLElement;
+    const targetEl = boardSection || boardHost;
+
+    Object.defineProperty(targetEl, 'offsetWidth', { value: 12000, configurable: true });
+    Object.defineProperty(targetEl, 'scrollWidth', { value: 12000, configurable: true });
+    Object.defineProperty(targetEl, 'offsetHeight', { value: 1400, configurable: true });
+    Object.defineProperty(targetEl, 'scrollHeight', { value: 1400, configurable: true });
+    Object.defineProperty(targetEl, 'offsetLeft', { value: 500, configurable: true });
+    Object.defineProperty(targetEl, 'offsetTop', { value: 200, configurable: true });
+    Object.defineProperty(targetEl, 'offsetParent', { value: wrapper, configurable: true });
+
+    component.centerOnBoard(targetEl, false, undefined, 0);
+    expect(component.scale()).toBeLessThan(0.08);
+    expect(12000 * component.scale()).toBeLessThanOrEqual(800);
+
+    component.focusMonthDetails(0, false);
+    expect(component.scale()).toBeLessThan(0.12);
+    expect(12000 * component.scale()).toBeLessThanOrEqual(800);
+
+    // Resizing viewport narrower re-centers the focused month so it still fits
+    Object.defineProperty(mainEl, 'clientWidth', { value: 500, configurable: true });
+    window.dispatchEvent(new Event('resize'));
+    expect(12000 * component.scale()).toBeLessThanOrEqual(500);
+  });
 });

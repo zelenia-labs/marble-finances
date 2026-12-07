@@ -7,7 +7,7 @@ import {
   withMethods,
   withState,
 } from '@ngrx/signals';
-import { FinanceCalculatorService } from '../services/finance-calculator.service';
+import { FinanceCalculatorService, clampFlowAmountToBudget } from '../services/finance-calculator.service';
 import { FinanceMutationService } from '../services/finance-mutation.service';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
 
@@ -622,18 +622,22 @@ export const FinanceStore = signalStore(
     },
     confirmAddFlow(label: string, val: number, type: string, parentCategory: 'expense' | 'savings') {
       const monthIdx = store.activeModalMonthIndex();
+      const month = store.months()[monthIdx];
+      const clampedVal = month
+        ? clampFlowAmountToBudget(month.flow, month.netMonthly, val).clampedVal
+        : val;
       const uniqueSuffix = Date.now() + Math.random().toString(36).substring(2, 6);
       store.promptForwardUpdate({
         type: 'addFlow',
         monthIdx,
         idx: 0,
-        value: { 
-          id: 'flow_' + uniqueSuffix, 
-          label, 
-          val, 
-          type, 
-          parentCategory, 
-          color: parentCategory === 'expense' ? 'orange' : 'blue' 
+        value: {
+          id: 'flow_' + uniqueSuffix,
+          label,
+          val: clampedVal,
+          type,
+          parentCategory,
+          color: parentCategory === 'expense' ? 'orange' : 'blue'
         },
       });
       store.closeAddModal();

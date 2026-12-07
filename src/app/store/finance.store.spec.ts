@@ -322,4 +322,35 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
     expect(store.marbleMultiplier()).toBe(500);
     expect(store.isImportModalOpen()).toBe(false);
   });
+
+  it('should clamp confirmAddFlow amounts so Monthly Flow does not exceed netMonthly', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'jan_2026',
+          date: 'January 2026',
+          grossAnnual: '316.5',
+          netAnnual: '213',
+          netMonthly: '17.75',
+          flow: [
+            {
+              id: 'f1',
+              label: 'Housing',
+              val: 14,
+              color: 'bg-flowExpense',
+              type: 'fixed',
+              parentCategory: 'expense',
+            },
+          ],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+    });
+    store.openAddFlowModal(0, 'savings');
+    store.confirmAddFlow('Savings Yoly', 8, 'general', 'savings');
+
+    expect(store.months()[0].flow.length).toBe(2);
+    expect(store.months()[0].flow[1].val).toBe(3.75);
+  });
 });

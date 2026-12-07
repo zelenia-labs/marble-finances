@@ -15,9 +15,25 @@
          (keydown)="preventInvalidChars($event)"
          class="w-full border-b-2 border-slate/10 focus:border-slate outline-none text-2xl font-bold text-slate pb-2 transition-colors interactive-element"
          autocomplete="off">
-      <div class="mt-2 mb-8 min-h-[1.2em]">
+      <div class="mt-2 mb-8 min-h-[1.2em] flex items-center justify-between gap-2 flex-wrap">
          @if (assetAmount() !== null && assetAmount() !== undefined) {
             <span class="text-[14px] font-black text-gray-600/70">{{ formatUSD(assetAmount()!) }}</span>
+         }
+         @if (store.addModalType().startsWith('flow') && flowBudget().hasBudgetLimit) {
+            <div class="flex items-center gap-2 ml-auto">
+               <span class="text-[12px] font-bold" [class]="exceedsFlowBudget() ? 'text-amber-800' : 'text-emerald-700'">
+                  Remaining Net Monthly: {{ formatExactUSD(flowBudget().remaining > 0 ? flowBudget().remaining : 0) }}
+                  @if (exceedsFlowBudget()) {
+                     (will cap on save)
+                  }
+               </span>
+               @if (flowBudget().remaining > 0) {
+                  <button type="button" (click)="useRemainingFlowBudget()"
+                     class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors interactive-element">
+                     Use Remaining
+                  </button>
+               }
+            </div>
          }
       </div>
 

@@ -1,9 +1,14 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, inject, computed, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, computed, input, signal } from '@angular/core';
 
 import { FinanceStore, CashFlowItem, formatHumanUSD } from '../../store/finance.store';
-import { FinanceCalculatorService } from '../../services/finance-calculator.service';
+import {
+  calculateMonthlyFlowBudget,
+  clampFlowAmountToBudget,
+  FinanceCalculatorService,
+  isNetMonthlyNotApplicable,
+} from '../../services/finance-calculator.service';
 import { getColorProps } from '../../utils/color.util';
-import { parseCurrencyInputToMarbles } from '../../utils/financial-format.util';
+import { formatExactUSD, formatRatioPercentage, parseCurrencyInputToMarbles } from '../../utils/financial-format.util';
 import { TooltipService } from '../../services/tooltip.service';
 import { MarbleStackComponent } from '../marble-stack/marble-stack.component';
 
@@ -31,10 +36,28 @@ export class MonthlyCashFlowComponent {
         clearTimeout(timer);
       }
       this.flowTimeoutMap.clear();
+      if (this.capNoticeTimer) {
+        clearTimeout(this.capNoticeTimer);
+      }
     });
   }
 
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
+  budgetCapNotice = signal<string | null>(null);
+  private capNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  flowBudget = computed(() =>
+    calculateMonthlyFlowBudget(
+      this.monthRecord()?.flow ?? [],
+      this.monthRecord()?.netMonthly,
+    ),
+  );
+
+  remainingAbs = computed(() => Math.abs(this.flowBudget().remaining));
+
+  netMonthlyDisplay = computed(() =>
+    this.flowBudget().isNotApplicable ? 'N/A' : this.formatExactUSD(this.flowBudget().netMonthly),
+  );
 
   expenseGroups = computed(() => {
     const groupMap = new Map<
@@ -118,16 +141,32 @@ export class MonthlyCashFlowComponent {
 
   private flowTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
 
+  private showCapNotice(maxAllowed: number) {
+    if (this.capNoticeTimer) clearTimeout(this.capNoticeTimer);
+    this.budgetCapNotice.set(
+      `Capped at Net Monthly Income (${this.formatExactUSD(maxAllowed)} max for this item)`,
+    );
+    this.capNoticeTimer = setTimeout(() => {
+      this.budgetCapNotice.set(null);
+      this.capNoticeTimer = null;
+    }, 3000);
+  }
+
   updateAmount(index: number, val: number) {
     const month = this.store.months()[this.monthIndex()];
     const flowItem = month?.flow[index];
     if (!flowItem) return;
 
+    const clamp = clampFlowAmountToBudget(month.flow, month.netMonthly, val, index);
+    if (clamp.wasClamped) {
+      this.showCapNotice(clamp.maxAllowed);
+    }
+
     const action = {
       type: 'flowAmount' as const,
       monthIdx: this.monthIndex(),
       idx: index,
-      value: val,
+      value: clamp.clampedVal,
       targetId: flowItem.id,
     };
 
@@ -146,6 +185,78 @@ export class MonthlyCashFlowComponent {
         this.flowTimeoutMap.delete(action.targetId);
       }, 400),
     );
+  }
+
+  updateNetMonthlyFromInput(event: Event) {
+    const el = event.target as HTMLElement;
+    const month = this.monthRecord();
+    if (!month) return;
+
+    const rawText = el.innerText.trim();
+    if (isNetMonthlyNotApplicable(rawText)) {
+      el.innerText = 'N/A';
+      if (isNetMonthlyNotApplicable(month.netMonthly)) return;
+      this.store.promptForwardUpdate({
+        type: 'overview',
+        monthIdx: this.monthIndex(),
+        field: 'netMonthly',
+        value: 'N/A',
+        idx: 0,
+      });
+      return;
+    }
+
+    const currentMarbles = this.flowBudget().netMonthly;
+    const parsedMarbles = parseCurrencyInputToMarbles(
+      rawText,
+      this.store.marbleMultiplier(),
+    );
+    if (parsedMarbles === null) {
+      el.innerText = this.netMonthlyDisplay();
+      return;
+    }
+
+    const roundedMarbles = Math.max(0, Math.round((parsedMarbles + Number.EPSILON) * 10000) / 10000);
+    el.innerText = this.formatExactUSD(roundedMarbles);
+    if (!this.flowBudget().isNotApplicable && Math.abs(roundedMarbles - currentMarbles) < 1e-4) {
+      return;
+    }
+
+    this.store.promptForwardUpdate({
+      type: 'overview',
+      monthIdx: this.monthIndex(),
+      field: 'netMonthly',
+      value: String(roundedMarbles),
+      idx: 0,
+    });
+  }
+
+  fillRemainingToSavings() {
+    const month = this.monthRecord();
+    if (!month) return;
+    const budget = this.flowBudget();
+    if (!budget.hasBudgetLimit || budget.remaining <= 0) return;
+
+    let lastSavingsIdx = -1;
+    month.flow.forEach((item, idx) => {
+      if (item.parentCategory === 'savings') lastSavingsIdx = idx;
+    });
+
+    if (lastSavingsIdx === -1) {
+      this.store.openAddFlowModal(this.monthIndex(), 'savings');
+      return;
+    }
+
+    const targetItem = month.flow[lastSavingsIdx];
+    const nextVal = Math.round((targetItem.val + budget.remaining + Number.EPSILON) * 10000) / 10000;
+    const clamp = clampFlowAmountToBudget(month.flow, month.netMonthly, nextVal, lastSavingsIdx);
+    this.store.promptForwardUpdate({
+      type: 'flowAmount',
+      monthIdx: this.monthIndex(),
+      idx: lastSavingsIdx,
+      value: clamp.clampedVal,
+      targetId: targetItem.id,
+    });
   }
 
   updateLabel(index: number, label: string) {
@@ -188,9 +299,23 @@ export class MonthlyCashFlowComponent {
   updateAmountFromInput(index: number, event: Event, originalValue: number) {
     const el = event.target as HTMLElement;
     const newMarbleVal = parseCurrencyInputToMarbles(el.innerText, this.store.marbleMultiplier());
-    if (newMarbleVal === null) return;
+    if (newMarbleVal === null) {
+      el.innerText = this.formatUSD(originalValue);
+      return;
+    }
 
-    if (newMarbleVal === originalValue) {
+    const month = this.store.months()[this.monthIndex()];
+    const clamp = month
+      ? clampFlowAmountToBudget(month.flow, month.netMonthly, newMarbleVal, index)
+      : { clampedVal: newMarbleVal, maxAllowed: Infinity, wasClamped: false };
+
+    if (clamp.wasClamped) {
+      this.showCapNotice(clamp.maxAllowed);
+    }
+
+    el.innerText = this.formatUSD(clamp.clampedVal);
+
+    if (Math.abs(clamp.clampedVal - originalValue) < 1e-4) {
       el.innerText = this.formatUSD(originalValue);
       return;
     }
@@ -199,7 +324,7 @@ export class MonthlyCashFlowComponent {
       type: 'flowAmount' as const,
       monthIdx: this.monthIndex(),
       idx: index,
-      value: newMarbleVal,
+      value: clamp.clampedVal,
       targetId: this.store.months()[this.monthIndex()].flow[index].id,
     };
     this.store.promptForwardUpdate(action);
@@ -245,6 +370,14 @@ export class MonthlyCashFlowComponent {
 
   formatUSD(val: number): string {
     return formatHumanUSD(val, this.store.marbleMultiplier());
+  }
+
+  formatExactUSD(val: number): string {
+    return formatExactUSD(val, this.store.marbleMultiplier());
+  }
+
+  formatRatio(value: number): string {
+    return formatRatioPercentage(value);
   }
 
   // Removed getFlowBlocks as we now use app-marble-stack

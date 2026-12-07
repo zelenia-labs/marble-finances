@@ -2,8 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MonthRecord } from '../store/finance.store';
 import {
+  calculateMonthlyFlowBudget,
   calculatePercentageChange,
+  clampFlowAmountToBudget,
   FinanceCalculatorService,
+  isNetMonthlyNotApplicable,
+  parseNetMonthlyMarbles,
 } from './finance-calculator.service';
 
 describe('FinanceCalculatorService', () => {
@@ -225,5 +229,58 @@ describe('FinanceCalculatorService', () => {
       { ...stats.get('jan_2026')!, liquidNetWorth: 0 },
     );
     expect(zeroComparison.netWorthGrowthPct).toBeNull();
+  });
+
+  it('should compute Monthly Flow budget from Net Monthly Income and clamp additions or edits', () => {
+    const flow = [
+      { id: 'f1', label: 'Housing', val: 4, color: 'bg-flowExpense', type: 'Housing', parentCategory: 'expense' as const },
+      { id: 'f2', label: 'Savings', val: 10, color: 'bg-assetBlue', type: 'general', parentCategory: 'savings' as const },
+    ];
+
+    expect(parseNetMonthlyMarbles('17.75')).toBe(17.75);
+    expect(parseNetMonthlyMarbles('')).toBe(0);
+
+    const budget = calculateMonthlyFlowBudget(flow, '17.75');
+    expect(budget.netMonthly).toBe(17.75);
+    expect(budget.expensesTotal).toBe(4);
+    expect(budget.savingsTotal).toBe(10);
+    expect(budget.allocatedTotal).toBe(14);
+    expect(budget.remaining).toBe(3.75);
+    expect(budget.availableForSavings).toBe(13.75);
+    expect(budget.hasBudgetLimit).toBe(true);
+    expect(budget.isOverBudget).toBe(false);
+
+    // Editing item 0 (Housing=4) when otherTotal=10 and netMonthly=17.75 allows at most 7.75
+    const clampedEdit = clampFlowAmountToBudget(flow, '17.75', 9, 0);
+    expect(clampedEdit.clampedVal).toBe(7.75);
+    expect(clampedEdit.maxAllowed).toBe(7.75);
+    expect(clampedEdit.wasClamped).toBe(true);
+
+    // Adding a new flow item when remaining is 3.75 caps at 3.75
+    const clampedAdd = clampFlowAmountToBudget(flow, '17.75', 5);
+    expect(clampedAdd.clampedVal).toBe(3.75);
+    expect(clampedAdd.wasClamped).toBe(true);
+
+    // Unset netMonthly imposes no cap
+    const uncapped = clampFlowAmountToBudget(flow, '0', 25, 0);
+    expect(uncapped.clampedVal).toBe(25);
+    expect(uncapped.wasClamped).toBe(false);
+
+    // Legacy over-budget month prevents increasing past current value while permitting reductions
+    const overClampUp = clampFlowAmountToBudget(flow, '10', 12, 1);
+    expect(overClampUp.clampedVal).toBe(10);
+    const overClampDown = clampFlowAmountToBudget(flow, '10', 6, 1);
+    expect(overClampDown.clampedVal).toBe(6);
+
+    // "NA" / "N/A" disables the Monthly Flow cap completely
+    expect(isNetMonthlyNotApplicable('NA')).toBe(true);
+    expect(isNetMonthlyNotApplicable('n/a')).toBe(true);
+    const naBudget = calculateMonthlyFlowBudget(flow, 'NA');
+    expect(naBudget.isNotApplicable).toBe(true);
+    expect(naBudget.hasBudgetLimit).toBe(false);
+    expect(naBudget.isOverBudget).toBe(false);
+    const naClamp = clampFlowAmountToBudget(flow, 'N/A', 50, 0);
+    expect(naClamp.clampedVal).toBe(50);
+    expect(naClamp.wasClamped).toBe(false);
   });
 });

@@ -145,4 +145,38 @@ describe('FinanceMutationService', () => {
     expect(next[2].date).toBe('March 2026');
     expect(next[2].actionItems.map((i) => i.id)).toEqual(['t1']);
   });
+
+  it('should clamp flowAmount and addFlow mutations to stay within Net Monthly Income', () => {
+    service.applyMutation(months, 0, {
+      type: 'flowAmount',
+      monthIdx: 0,
+      idx: 0,
+      targetId: 'f1',
+      value: 10,
+    });
+    expect(months[0].flow[0].val).toBe(6);
+
+    // Reduce f1 to 4, then add a flow item requesting 5 (only 2 remaining out of 6)
+    service.applyMutation(months, 0, {
+      type: 'flowAmount',
+      monthIdx: 0,
+      idx: 0,
+      targetId: 'f1',
+      value: 4,
+    });
+    service.applyMutation(months, 0, {
+      type: 'addFlow',
+      monthIdx: 0,
+      idx: 0,
+      value: {
+        id: 'f2',
+        label: 'Savings',
+        val: 5,
+        color: 'bg-assetBlue',
+        type: 'general',
+        parentCategory: 'savings',
+      },
+    });
+    expect(months[0].flow[1].val).toBe(2);
+  });
 });

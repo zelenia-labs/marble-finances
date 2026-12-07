@@ -30,49 +30,23 @@
       <app-action-items [monthIndex]="monthIndex()" />
     </div>
 
-    <!-- Singular Sidebar Module: Monthly Flow + Monthly Metrics -->
+    <!-- Singular Sidebar Module: Monthly Flow + Net Worth Summary -->
     <div
       class="flex-none mt-0 w-full bg-[#F5FAFE] rounded-[40px] p-8 border border-blue-50/50 shadow-[0px_2px_6px_rgba(0,0,0,0.08)] flex flex-col h-fit">
       <!-- Monthly Flow Section -->
       <app-monthly-cash-flow [monthIndex]="monthIndex()" />
 
-      <!-- Monthly Metrics Section -->
-      <div class="flex flex-col mt-4">
+      <!-- Net Worth Summary Section -->
+      <div class="flex flex-col mt-4" data-testid="net-worth-summary-section">
         <h2 class="text-[24px] font-black text-slate tracking-normal mt-6 mb-4 text-center">
-          Monthly Metrics
+          Net Worth Summary
         </h2>
 
         <div class="w-full">
           <!-- UNIFIED PERFORMANCE ISLAND (Blueprint-Synced) -->
           <div class="bg-white rounded-[32px] border border-blue-100/20 flex flex-col p-8">
-            <!-- RATIO BLOCK: SAVINGS vs EXPENSES (Savings Leads) -->
-            <div class="flex flex-col items-center">
-              <!-- Top: Labels Context (TOTAL SAVINGS Standard) -->
-              <div class="flex justify-between w-full mb-1.5">
-                <h4 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
-                  Savings
-                </h4>
-                <h4 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
-                  Expenses
-                </h4>
-              </div>
-              <!-- Middle: The Visual Hero with 2px White Pivot Line -->
-              <div class="h-[8px] w-full flex rounded-full overflow-hidden mb-2.5 relative">
-                <div class="bg-flow-blue/80 h-full shrink-0" [style.width.%]="expenseSavingsRatio().savingsPct"></div>
-                <div class="bg-white h-full w-1 shrink-0"></div>
-                <div class="bg-flow-orange/80 h-full flex-1"></div>
-              </div>
-              <!-- Bottom: Percentages (Flow Value Standard) -->
-              <div class="flex justify-between w-full">
-                <span class="text-[16px] font-black text-[#314158] leading-none">{{
-                  formatRatio(expenseSavingsRatio().savingsPct) }}</span>
-                <span class="text-[16px] font-black text-[#314158] leading-none">{{
-                  formatRatio(expenseSavingsRatio().expensesPct) }}</span>
-              </div>
-            </div>
-
             <!-- RATIO BLOCK: CASH vs INVESTMENTS (Cash Leads) -->
-            <div class="flex flex-col items-center mt-10">
+            <div class="flex flex-col items-center" data-testid="cash-investments-ratio">
               <!-- Top: Labels Context (TOTAL SAVINGS Standard) -->
               <div class="flex justify-between w-full mb-1.5">
                 <h4 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
