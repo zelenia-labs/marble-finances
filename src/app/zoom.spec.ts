@@ -158,6 +158,9 @@ describe('App Component — Zoom Functionality', () => {
     const zoomOutBtn = fixture.debugElement.query(By.css('button[aria-label="Zoom out"]'));
     expect(zoomInBtn).not.toBeNull();
     expect(zoomOutBtn).not.toBeNull();
+    expect(
+      fixture.debugElement.query(By.css('button[aria-label="Zoom in on active month details"]')),
+    ).toBeNull();
   });
 
   it('should hide zoom controls after 3 seconds of inactivity', () => {
@@ -335,6 +338,10 @@ describe('App Component — Zoom Functionality', () => {
     const focusSpy = vi.spyOn(component, 'focusMonthDetails');
     monthZoomBtn.nativeElement.click();
     expect(focusSpy).toHaveBeenCalledWith(0);
+
+    component.scale.set(1.1);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside[aria-label="Active month summary"]'))).not.toBeNull();
   });
 
   it('should scale wide month boards below 0.28 so they fit inside narrow viewports and sync activeTimelineIndex', () => {

@@ -179,52 +179,60 @@ export class PortfolioChartsModalComponent {
     });
   }
 
-  stackedPlugins: Plugin<'line'>[] = [this.createAreaSyncPlugin('composition')];
+  stackedPlugins: Plugin<'line'>[] = [
+    this.createGapBandPlugin('gapBand_composition', () => this.historicalSlots().map((s) => s.isRecorded)),
+    this.createAreaSyncPlugin('composition'),
+  ];
   linePlugins: Plugin<'line'>[] = [
     this.createGapBandPlugin('gapBand_projection', () => this.historicalSlots().map((s) => s.isRecorded)),
     this.createAreaSyncPlugin('projection'),
   ];
 
   private getSectionGradient(
-    ctx: ScriptableContext<'line'>,
+    chart: Chart | undefined,
+    datasetIndex: number,
     baseColor: string,
   ): CanvasGradient | string {
-    const chart = ctx.chart;
     const chartArea = chart?.chartArea;
     const yScale = chart?.scales?.['y'];
-    const datasetIndex = ctx.datasetIndex;
 
-    if (!chartArea || !yScale || typeof chart.ctx?.createLinearGradient !== 'function') {
+    if (!chart || !chartArea || !yScale || typeof chart.ctx?.createLinearGradient !== 'function') {
       return hexToRgba(baseColor, 0.35);
     }
 
-    const meta = chart.getDatasetMeta(datasetIndex);
-    let prevMeta: ReturnType<Chart['getDatasetMeta']> | null = null;
-    for (let p = datasetIndex - 1; p >= 0; p--) {
-      const candidate = chart.getDatasetMeta(p);
-      if (!candidate.hidden) {
-        prevMeta = candidate;
-        break;
+    const datasets = chart.data.datasets;
+    const currentData = (datasets[datasetIndex]?.data ?? []) as (number | null | undefined)[];
+    let minBotVal = Number.POSITIVE_INFINITY;
+    let maxTopVal = Number.NEGATIVE_INFINITY;
+
+    for (let i = 0; i < currentData.length; i++) {
+      const ownVal = Number(currentData[i] ?? 0);
+      if (!Number.isFinite(ownVal)) continue;
+
+      let prevSum = 0;
+      for (let k = 0; k < datasetIndex; k++) {
+        if (!chart.getDatasetMeta(k).hidden) {
+          const prevVal = Number((datasets[k]?.data?.[i] as number | null | undefined) ?? 0);
+          if (Number.isFinite(prevVal)) {
+            prevSum += prevVal;
+          }
+        }
+      }
+
+      const topVal = prevSum + ownVal;
+      if (datasetIndex === 0 || ownVal > 1e-6) {
+        if (topVal > maxTopVal) maxTopVal = topVal;
+        if (prevSum < minBotVal) minBotVal = prevSum;
       }
     }
 
     const baselineY = Math.min(chartArea.bottom, yScale.getPixelForValue(0));
-    let minTopY = Number.POSITIVE_INFINITY;
-    let maxBotY = Number.NEGATIVE_INFINITY;
-
-    for (let i = 0; i < meta.data.length; i++) {
-      const currY = (meta.data[i] as unknown as InternalChartElement).y;
-      const lowerY = prevMeta?.data[i]
-        ? (prevMeta.data[i] as unknown as InternalChartElement).y
-        : baselineY;
-      if (Number.isFinite(currY) && Number.isFinite(lowerY) && (!prevMeta || lowerY - currY > 1)) {
-        if (currY < minTopY) minTopY = currY;
-        if (lowerY > maxBotY) maxBotY = lowerY;
-      }
-    }
-
-    const topY = Number.isFinite(minTopY) ? Math.max(chartArea.top, minTopY) : chartArea.top;
-    let bottomY = Number.isFinite(maxBotY) ? Math.min(baselineY, maxBotY) : baselineY;
+    const topY = Number.isFinite(maxTopVal)
+      ? Math.max(chartArea.top, yScale.getPixelForValue(maxTopVal))
+      : chartArea.top;
+    let bottomY = Number.isFinite(minBotVal)
+      ? Math.min(baselineY, yScale.getPixelForValue(minBotVal))
+      : baselineY;
     if (bottomY <= topY + 1) {
       bottomY = Math.max(topY + 2, baselineY);
     }
@@ -237,8 +245,34 @@ export class PortfolioChartsModalComponent {
 
     const grad = chart.ctx.createLinearGradient(0, topY, 0, bottomY);
     grad.addColorStop(0, hexToRgba(baseColor, 0.5));
-    grad.addColorStop(0.6, hexToRgba(baseColor, 0.22));
+    grad.addColorStop(0.55, hexToRgba(baseColor, 0.22));
     grad.addColorStop(1, hexToRgba(baseColor, 0));
+
+    if (this.gradientCache.size >= 64) {
+      this.gradientCache.clear();
+    }
+    this.gradientCache.set(key, grad);
+    return grad;
+  }
+
+  private getMissingGapFill(chart: Chart | undefined): CanvasGradient | string {
+    const chartArea = chart?.chartArea;
+    const yScale = chart?.scales?.['y'];
+    if (!chart || !chartArea || !yScale || typeof chart.ctx?.createLinearGradient !== 'function') {
+      return 'rgba(148, 163, 184, 0.14)';
+    }
+
+    const baselineY = Math.min(chartArea.bottom, yScale.getPixelForValue(0));
+    const topY = chartArea.top;
+    const key = `gap:${Math.round(topY)}:${Math.round(baselineY)}`;
+    const cached = this.gradientCache.get(key);
+    if (cached) {
+      return cached;
+    }
+
+    const grad = chart.ctx.createLinearGradient(0, topY, 0, Math.max(topY + 2, baselineY));
+    grad.addColorStop(0, 'rgba(148, 163, 184, 0.22)');
+    grad.addColorStop(1, 'rgba(148, 163, 184, 0.08)');
 
     if (this.gradientCache.size >= 64) {
       this.gradientCache.clear();
@@ -258,7 +292,7 @@ export class PortfolioChartsModalComponent {
 
         const ctx = chart.ctx;
         ctx.save();
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
 
         let i = 0;
         while (i < isRecorded.length) {
@@ -486,7 +520,7 @@ export class PortfolioChartsModalComponent {
           ...ds,
           fill: i === 0 ? 'origin' : '-1',
           backgroundColor: (ctx: ScriptableContext<'line'>) =>
-            this.getSectionGradient(ctx, baseColor),
+            this.getSectionGradient(ctx.chart, ctx.datasetIndex, baseColor),
           borderColor: baseColor,
           borderWidth: 2.5,
           cubicInterpolationMode: 'monotone' as const,
@@ -503,6 +537,12 @@ export class PortfolioChartsModalComponent {
             borderDash: (ctx: ScriptableLineSegmentContext) => (isGapSeg(ctx) ? [4, 4] : undefined),
             borderColor: (ctx: ScriptableLineSegmentContext) =>
               isGapSeg(ctx) ? hexToRgba(baseColor, 0.75) : baseColor,
+            backgroundColor: (ctx: ScriptableLineSegmentContext) => {
+              const chart = (ctx as unknown as { chart?: Chart }).chart;
+              return isGapSeg(ctx)
+                ? this.getMissingGapFill(chart)
+                : this.getSectionGradient(chart, ctx.datasetIndex, baseColor);
+            },
           },
         };
       }),

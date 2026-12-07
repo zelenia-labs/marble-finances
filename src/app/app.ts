@@ -12,6 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { ComparisonOverlayComponent } from './components/comparison-overlay/comparison-overlay.component';
+import {
+  buildActiveMonthSummary,
+  FloatingDockComponent,
+} from './components/floating-dock/floating-dock.component';
 import { AppHeaderComponent } from './components/header/app-header.component';
 import { AddAssetModalComponent } from './components/modals/add-asset-modal.component';
 import { CompareSelectModalComponent } from './components/modals/compare-select-modal.component';
@@ -25,7 +29,7 @@ import { ModalComponent, ModalButton } from './components/modals/modal.component
 import { TimelinePanelComponent } from './components/panel/timeline-panel.component';
 import { HistoryPanelComponent } from './components/panel/history-panel.component';
 import { TooltipService } from './services/tooltip.service';
-import { FinanceStore, formatHumanUSD } from './store/finance.store';
+import { FinanceStore } from './store/finance.store';
 import { CANVAS_SCALE } from './utils/canvas-scale.token';
 import { FULL_MONTH_NAMES, formatFullMonthDate, getMonthIndex } from './utils/date-format.util';
 import { calculateCenteringCoordinates } from './utils/geometry.utils';
@@ -36,6 +40,7 @@ import { SignedPercentPipe } from './pipes/signed-percent.pipe';
   imports: [
     NgOptimizedImage,
     AppHeaderComponent,
+    FloatingDockComponent,
     AddAssetModalComponent,
     DeleteModalComponent,
     ForwardModalComponent,
@@ -94,23 +99,14 @@ export class App {
     { label: 'Delete Month', type: 'danger', action: () => this.store.confirmDeleteMonth() },
   ]);
 
-  activeMonthSummary = computed(() => {
-    const months = this.store.months();
-    if (months.length === 0) return null;
-    const idx = Math.min(Math.max(0, this.store.activeTimelineIndex()), months.length - 1);
-    const month = months[idx];
-    const stats = this.store.monthStats().get(month.id);
-    if (!stats) return null;
-    const multiplier = this.store.marbleMultiplier();
-    return {
-      index: idx,
-      date: formatFullMonthDate(month.date),
-      totalFormatted: formatHumanUSD(stats.currentTotal, multiplier),
-      liquidFormatted: formatHumanUSD(stats.liquidNetWorth, multiplier),
-      mtm: stats.mtm,
-      ytd: stats.ytd,
-    };
-  });
+  activeMonthSummary = computed(() =>
+    buildActiveMonthSummary(
+      this.store.months(),
+      this.store.activeTimelineIndex(),
+      this.store.monthStats(),
+      this.store.marbleMultiplier(),
+    ),
+  );
 
   calendarGroups = computed(() =>
     this.store.monthsByYear().map((group) => ({

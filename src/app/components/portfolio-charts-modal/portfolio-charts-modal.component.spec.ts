@@ -270,7 +270,8 @@ describe('PortfolioChartsModalComponent', () => {
     expect(firstDataset.pointHoverBorderColor).toBe('#FFFFFF');
     expect(firstDataset.pointHoverBorderWidth).toBe(2.5);
     expect(component.stackedPlugins.some((p) => p.id === 'stackedSectionGradient')).toBe(false);
-    expect(component.stackedPlugins.some((p) => p.id === 'gapBand_composition')).toBe(false);
+    expect(component.stackedPlugins.some((p) => p.id === 'gapBand_composition')).toBe(true);
+    expect(component.linePlugins.some((p) => p.id === 'gapBand_projection')).toBe(true);
     expect(component.stackedOptions.transitions?.['active']?.animation).toEqual({ duration: 0 });
     expect(component.lineOptions.transitions?.['active']?.animation).toEqual({ duration: 0 });
 
@@ -278,5 +279,51 @@ describe('PortfolioChartsModalComponent', () => {
     expect(projections.datasets[0].pointHoverBorderColor).toBe('#FFFFFF');
     expect(projections.datasets[1].pointHoverBorderColor).toBe('#FFFFFF');
     expect(projections.datasets[2].pointHoverBorderColor).toBe('#FFFFFF');
+  });
+
+  it('should fill missing-data segments in neutral gray instead of category colors', () => {
+    monthsSignal.set([
+      { ...monthsSignal()[0], id: 'feb_2025', date: 'February 2025' },
+      { ...monthsSignal()[1], id: 'oct_2025', date: 'October 2025' },
+    ]);
+    chartDataSignal.set({
+      labels: [
+        'February 2025',
+        'March 2025',
+        'April 2025',
+        'May 2025',
+        'June 2025',
+        'July 2025',
+        'August 2025',
+        'September 2025',
+        'October 2025',
+      ],
+      isRecorded: [true, false, false, false, false, false, false, false, true],
+      compositionDatasets: [
+        {
+          label: 'Cash',
+          data: [10000, 10250, 10500, 10750, 11000, 11250, 11500, 11750, 12000],
+          fill: 'origin',
+          backgroundColor: '#10B981',
+          borderColor: '#10B981',
+          tension: 0.4,
+        },
+      ],
+      totalValueData: [10000, null, null, null, null, null, null, null, 12000],
+      totalValueDataset: [],
+    } as unknown as ReturnType<typeof chartDataSignal>);
+
+    const composition = component.compositionData();
+    const ds = composition.datasets[0] as {
+      segment?: {
+        backgroundColor?: (ctx: { p0DataIndex: number; p1DataIndex: number; datasetIndex: number }) => unknown;
+      };
+    };
+    const gapFill = ds.segment?.backgroundColor?.({
+      p0DataIndex: 0,
+      p1DataIndex: 1,
+      datasetIndex: 0,
+    });
+    expect(gapFill).toBe('rgba(148, 163, 184, 0.14)');
   });
 });
