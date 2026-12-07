@@ -25,6 +25,7 @@ export interface GroupedCashFlowItem extends CashFlowItem {
 })
 export class MonthlyCashFlowComponent {
   monthIndex = input.required<number>();
+  isLocked = input<boolean>(false);
   store = inject(FinanceStore);
   private calculator = inject(FinanceCalculatorService);
   tooltip = inject(TooltipService);
@@ -153,6 +154,7 @@ export class MonthlyCashFlowComponent {
   }
 
   updateAmount(index: number, val: number) {
+    if (this.isLocked()) return;
     const month = this.store.months()[this.monthIndex()];
     const flowItem = month?.flow[index];
     if (!flowItem) return;
@@ -188,6 +190,7 @@ export class MonthlyCashFlowComponent {
   }
 
   updateNetMonthlyFromInput(event: Event) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const month = this.monthRecord();
     if (!month) return;
@@ -232,6 +235,7 @@ export class MonthlyCashFlowComponent {
   }
 
   fillRemainingToSavings() {
+    if (this.isLocked()) return;
     const month = this.monthRecord();
     if (!month) return;
     const budget = this.flowBudget();
@@ -260,6 +264,7 @@ export class MonthlyCashFlowComponent {
   }
 
   updateLabel(index: number, label: string) {
+    if (this.isLocked()) return;
     const action = {
       type: 'flowLabel' as const,
       monthIdx: this.monthIndex(),
@@ -275,6 +280,7 @@ export class MonthlyCashFlowComponent {
     field: 'grossAnnual' | 'netAnnual' | 'netMonthly' | 'date',
     originalValue: string,
   ) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const newValue = el.innerText.trim();
     if (newValue === (originalValue || '').trim()) return;
@@ -297,6 +303,7 @@ export class MonthlyCashFlowComponent {
   }
 
   updateAmountFromInput(index: number, event: Event, originalValue: number) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const newMarbleVal = parseCurrencyInputToMarbles(el.innerText, this.store.marbleMultiplier());
     if (newMarbleVal === null) {
@@ -340,6 +347,7 @@ export class MonthlyCashFlowComponent {
   }
 
   updateFlowLabel(index: number, event: Event, originalValue: string) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const newValue = el.innerText.trim();
     if (newValue === originalValue.trim()) return;
@@ -356,10 +364,12 @@ export class MonthlyCashFlowComponent {
   }
 
   promptDeleteFlow(index: number) {
+    if (this.isLocked()) return;
     this.store.promptDelete(this.monthIndex(), 'flow', index);
   }
 
   toggleMenu(evt: Event, menuId: string) {
+    if (this.isLocked()) return;
     evt.stopPropagation();
     if (this.store.activeMenuId() === menuId) {
       this.store.setActiveMenuId(null);

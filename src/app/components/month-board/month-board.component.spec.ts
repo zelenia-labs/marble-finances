@@ -72,6 +72,7 @@ describe('MonthBoardComponent', () => {
     expect(deleteBtn.nativeElement.getAttribute('type')).toBe('button');
     expect(deleteBtn.nativeElement.classList.contains('btn-dismiss')).toBe(true);
     expect(deleteBtn.nativeElement.classList.contains('btn-dismiss--lg')).toBe(true);
+    expect(deleteBtn.nativeElement.classList.contains('btn-dismiss--danger')).toBe(true);
 
     deleteBtn.nativeElement.click();
     expect(mockTooltip.hide).toHaveBeenCalled();
@@ -112,5 +113,71 @@ describe('MonthBoardComponent', () => {
     expect(
       summarySection.query(By.css('[data-testid="savings-expenses-ratio"]')),
     ).toBeNull();
+  });
+
+  it('should lock past months by default and allow unlocking/re-locking via top-right toggle', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'm1',
+          date: 'October 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6.2',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+        {
+          id: 'm2',
+          date: 'December 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6.2',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+      marbleMultiplier: 1000,
+    });
+
+    // Latest month (index 1): unlocked by default, no lock toggle
+    fixture.componentRef.setInput('monthIndex', 1);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="month-lock-toggle"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('button[aria-label="Delete December 2026"]'))).not.toBeNull();
+
+    // Past month (index 0): locked by default
+    fixture.componentRef.setInput('monthIndex', 0);
+    fixture.detectChanges();
+
+    const lockBtn = fixture.debugElement.query(By.css('[data-testid="month-lock-toggle"]'));
+    expect(lockBtn).not.toBeNull();
+    expect(lockBtn.nativeElement.getAttribute('aria-pressed')).toBe('false');
+    expect(lockBtn.nativeElement.classList.contains('btn-month-lock')).toBe(true);
+    expect(lockBtn.nativeElement.textContent.trim()).toBe('Locked');
+    expect(fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).toBeNull();
+
+    // Click lock button -> unlocks for current session
+    lockBtn.nativeElement.click();
+    fixture.detectChanges();
+
+    expect(lockBtn.nativeElement.getAttribute('aria-pressed')).toBe('true');
+    expect(lockBtn.nativeElement.classList.contains('btn-month-lock--unlocked')).toBe(true);
+    expect(lockBtn.nativeElement.textContent.trim()).toBe('Unlocked');
+    const unlockedDeleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'));
+    expect(unlockedDeleteBtn).not.toBeNull();
+    expect(unlockedDeleteBtn.nativeElement.classList.contains('btn-dismiss--danger')).toBe(true);
+    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).not.toBeNull();
+
+    // Click again -> re-locks
+    lockBtn.nativeElement.click();
+    fixture.detectChanges();
+
+    expect(lockBtn.nativeElement.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).toBeNull();
   });
 });

@@ -1,11 +1,11 @@
 <header class="contents">
-  @if (store.months().length > 0) {
+  @if (store.months().length > 0 && !store.isChartsModalOpen()) {
     <div class="viewport-edge-scrim viewport-edge-scrim--top" aria-hidden="true"></div>
   }
   <!-- Brand Identity & Primary Application Navigation -->
   <div
-    class="fixed top-4 left-6 z-110 flex items-center gap-3.5"
-    [class.hidden]="store.months().length === 0"
+    class="fixed top-4 left-6 z-160 flex items-center gap-3.5 min-h-[38px]"
+    [class.hidden]="store.months().length === 0 && !store.isChartsModalOpen()"
   >
     <div class="flex items-center gap-2.5 select-none">
       <img
@@ -15,18 +15,52 @@
         height="24"
         class="rounded-[6px] shrink-0"
       />
-      <span class="hidden md:inline text-[14px] font-black tracking-tight text-slate whitespace-nowrap">
+      <span
+        class="text-[14px] font-black tracking-tight text-slate whitespace-nowrap"
+        [class.hidden]="!store.isChartsModalOpen()"
+        [class.md:inline]="!store.isChartsModalOpen()"
+      >
         Marble Finances
       </span>
     </div>
 
-    <span class="hidden md:block w-px h-5 bg-gray-300/70" aria-hidden="true"></span>
+    <span
+      class="w-px h-5 bg-gray-300/70"
+      [class.hidden]="!store.isChartsModalOpen()"
+      [class.md:block]="!store.isChartsModalOpen()"
+      aria-hidden="true"
+    ></span>
 
-    <nav
-      class="flex items-center"
-      aria-label="Timeline navigation"
-      [class.hidden]="store.months().length === 0"
-    >
+    @if (store.isChartsModalOpen()) {
+      <div class="flex items-center gap-2 select-none">
+        <h2 class="text-[14px] font-black tracking-tight text-slate-600 whitespace-nowrap">
+          Portfolio Analysis
+        </h2>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          class="w-3.5 h-3.5 text-slate-400 shrink-0"
+          aria-hidden="true"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"
+          />
+        </svg>
+        <h3
+          data-testid="analysis-chart-breadcrumb"
+          class="text-[14px] font-black tracking-tight text-slate whitespace-nowrap"
+        >
+          {{ activeChartTitle() }}
+        </h3>
+      </div>
+    } @else {
+      <nav
+        class="flex items-center"
+        aria-label="Timeline navigation"
+        [class.hidden]="store.months().length === 0"
+      >
     <ul
       class="flex items-center m-0 p-0 list-none border border-gray-200 bg-white/90 backdrop-blur rounded-full shadow-sm overflow-hidden"
     >
@@ -104,10 +138,25 @@
       <span class="font-black text-slate truncate">{{ savedChange.label }}</span>
     </button>
   }
+    }
   </div>
 
-  <!-- Main Actions Tools -->
-  <nav class="fixed top-4 right-6 z-110" aria-label="Application actions">
+  <!-- Main Actions Tools / Contextual Close Action -->
+  @if (store.isChartsModalOpen()) {
+    <div class="fixed top-4 right-6 z-160 flex items-center min-h-[38px]">
+      <button
+        type="button"
+        (click)="store.toggleCharts(false)"
+        class="btn-dismiss interactive-element"
+        aria-label="Close Portfolio Analysis"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+        </svg>
+      </button>
+    </div>
+  } @else {
+  <nav class="fixed top-4 right-6 z-160" aria-label="Application actions">
     <ul class="flex items-center gap-4 m-0 p-0 list-none">
       @if (store.months().length > 0) {
         <li>
@@ -346,4 +395,5 @@
       }
     </ul>
   </nav>
+  }
 </header>

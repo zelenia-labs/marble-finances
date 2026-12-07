@@ -183,7 +183,7 @@
       <!-- Refactored Canvas: High-Performance CSS Grid Layout (Multi-Year Matrix) -->
       <div id="canvas-grid" class="grid gap-x-96 gap-y-96 items-start auto-cols-min"
         [style.grid-template-columns]="'auto repeat(12, min-content)'"
-        [style.grid-template-rows]="'repeat(' + store.monthsByYear().length + ', auto)'">
+        [style.grid-template-rows]="'repeat(' + calendarGroups().length + ', auto)'">
         @for (
         group of calendarGroups();
         track group.year;
@@ -238,7 +238,8 @@
         @for (m of group.missingMonths; track m.idx) {
         <div
           class="w-full h-full min-w-5xl min-h-5xl border-2 border-gray-200 rounded-[48px] bg-slate/3 backdrop-blur-[2px] flex flex-col items-center justify-center gap-8 z-0 shadow-inner group transition-all duration-300"
-          [style.grid-row]="yearIdx + 1" [style.grid-column]="m.idx + 1">
+          [style.grid-row]="yearIdx + 1" [style.grid-column]="m.idx + 1"
+          [style.min-height.px]="group.items.length === 0 ? ghostRowHeight() : null">
           <button
             type="button"
             [attr.aria-label]="'Add ' + m.name + ' ' + group.year"

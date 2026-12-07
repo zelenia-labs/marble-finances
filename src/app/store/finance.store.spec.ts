@@ -384,4 +384,57 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
     expect(store.months()[0].flow.length).toBe(2);
     expect(store.months()[0].flow[1].val).toBe(3.75);
   });
+
+  it('should lock past months by default, allow temporary unlock/re-lock, and reset on portfolio changes', () => {
+    store.importValidatedPortfolio({
+      months: [
+        {
+          id: 'm_past',
+          date: 'October 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+        {
+          id: 'm_latest',
+          date: 'December 2026',
+          grossAnnual: '100',
+          netAnnual: '75',
+          netMonthly: '6',
+          flow: [],
+          assetCategories: [],
+          actionItems: [],
+        },
+      ],
+    });
+
+    expect(store.isPastMonth(0)).toBe(true);
+    expect(store.isPastMonth(1)).toBe(false);
+    expect(store.isMonthLocked(0)).toBe(true);
+    expect(store.isMonthLocked(1)).toBe(false);
+
+    store.toggleMonthLock(0);
+    expect(store.isMonthLocked(0)).toBe(false);
+    expect(store.unlockedMonthIds()).toEqual(['m_past']);
+
+    store.setActiveMenuId('menu_sub_0_0_0');
+    store.toggleMonthLock(0);
+    expect(store.isMonthLocked(0)).toBe(true);
+    expect(store.unlockedMonthIds()).toEqual([]);
+    expect(store.activeMenuId()).toBeNull();
+
+    // Toggling the latest month is a no-op
+    store.toggleMonthLock(1);
+    expect(store.isMonthLocked(1)).toBe(false);
+    expect(store.unlockedMonthIds()).toEqual([]);
+
+    // Unlocks are cleared on unload / fresh / import
+    store.toggleMonthLock(0);
+    expect(store.unlockedMonthIds()).toEqual(['m_past']);
+    store.unloadData();
+    expect(store.unlockedMonthIds()).toEqual([]);
+  });
 });

@@ -108,8 +108,10 @@ export class App {
     ),
   );
 
-  calendarGroups = computed(() =>
-    this.store.monthsByYear().map((group) => ({
+  ghostRowHeight = signal<number>(1600);
+
+  calendarGroups = computed(() => {
+    const groups = this.store.monthsByYear().map((group) => ({
       year: group.year,
       ytd: group.ytd,
       items: group.items.map((item) => ({
@@ -120,10 +122,47 @@ export class App {
         idx,
         name: this.getMonthNameFromIndex(idx),
       })),
-    })),
-  );
+    }));
+
+    const lastGroup = groups[groups.length - 1];
+    if (lastGroup && lastGroup.items.some((item) => item.column === 13)) {
+      const nextYear = Number(lastGroup.year) + 1;
+      if (Number.isFinite(nextYear)) {
+        groups.push({
+          year: String(nextYear),
+          ytd: 0,
+          items: [],
+          missingMonths: [{ idx: 1, name: this.getMonthNameFromIndex(1) }],
+        });
+      }
+    }
+
+    return groups;
+  });
 
   constructor() {
+    effect((onCleanup) => {
+      const groups = this.calendarGroups();
+      this.isCanvasReady();
+      if (groups.length < 2 || groups[groups.length - 1].items.length > 0) {
+        return;
+      }
+      const prevGroup = groups[groups.length - 2];
+      const rafId = requestAnimationFrame(() => {
+        let maxHeight = 0;
+        for (const item of prevGroup.items) {
+          const el = document.getElementById('month-board-' + item.index);
+          if (el && el.offsetHeight > maxHeight) {
+            maxHeight = el.offsetHeight;
+          }
+        }
+        if (maxHeight > 320) {
+          this.ghostRowHeight.set(maxHeight);
+        }
+      });
+      onCleanup(() => cancelAnimationFrame(rafId));
+    });
+
     effect((onCleanup) => {
       const compare = this.store.compareState();
       if (compare) {

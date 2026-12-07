@@ -11,6 +11,7 @@ describe('PortfolioChartsModalComponent', () => {
   let fixture: ComponentFixture<PortfolioChartsModalComponent>;
   let component: PortfolioChartsModalComponent;
   let isChartsModalOpenSignal: ReturnType<typeof signal<boolean>>;
+  let activeChartIndexSignal: ReturnType<typeof signal<number>>;
   let monthsSignal: ReturnType<typeof signal<MonthRecord[]>>;
   let chartDataSignal: ReturnType<typeof signal<{
     labels: string[];
@@ -27,9 +28,11 @@ describe('PortfolioChartsModalComponent', () => {
   }>>;
   let mockStore: {
     isChartsModalOpen: ReturnType<typeof signal<boolean>>;
+    activeChartIndex: ReturnType<typeof signal<number>>;
     months: ReturnType<typeof signal<MonthRecord[]>>;
     chartData: ReturnType<typeof signal<unknown>>;
     toggleCharts: ReturnType<typeof vi.fn>;
+    setActiveChartIndex: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -43,6 +46,7 @@ describe('PortfolioChartsModalComponent', () => {
     }
 
     isChartsModalOpenSignal = signal<boolean>(false);
+    activeChartIndexSignal = signal<number>(0);
     monthsSignal = signal<MonthRecord[]>([
       {
         id: 'm1',
@@ -118,10 +122,14 @@ describe('PortfolioChartsModalComponent', () => {
 
     mockStore = {
       isChartsModalOpen: isChartsModalOpenSignal,
+      activeChartIndex: activeChartIndexSignal,
       months: monthsSignal,
       chartData: chartDataSignal,
       toggleCharts: vi.fn((open?: boolean) => {
         isChartsModalOpenSignal.set(open ?? !isChartsModalOpenSignal());
+      }),
+      setActiveChartIndex: vi.fn((idx: number) => {
+        activeChartIndexSignal.set(idx === 1 ? 1 : 0);
       }),
     };
 
@@ -325,5 +333,31 @@ describe('PortfolioChartsModalComponent', () => {
       datasetIndex: 0,
     });
     expect(gapFill).toBe('rgba(148, 163, 184, 0.14)');
+  });
+
+  it('should render segmented pill switcher without overlapping side chevrons and update activeChartIndex on click', () => {
+    isChartsModalOpenSignal.set(true);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(60);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('button[aria-label="Previous chart"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('button[aria-label="Next chart"]'))).toBeNull();
+
+    const tablist = fixture.debugElement.query(By.css('[role="tablist"][aria-label="Portfolio visualization views"]'));
+    expect(tablist).not.toBeNull();
+
+    const compTab = fixture.debugElement.query(By.css('button[aria-label="View Portfolio Composition"]'));
+    const projTab = fixture.debugElement.query(By.css('button[aria-label="View Projections"]'));
+    expect(compTab).not.toBeNull();
+    expect(projTab).not.toBeNull();
+    expect(compTab.nativeElement.getAttribute('aria-selected')).toBe('true');
+    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('false');
+
+    projTab.nativeElement.click();
+    fixture.detectChanges();
+
+    expect(mockStore.setActiveChartIndex).toHaveBeenCalledWith(1);
+    expect(projTab.nativeElement.getAttribute('aria-selected')).toBe('true');
   });
 });

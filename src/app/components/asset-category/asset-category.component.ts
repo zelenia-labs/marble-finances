@@ -17,6 +17,7 @@ export class AssetCategoryComponent {
   asset = input.required<AssetCategory>();
   index = input.required<number>();
   monthIndex = input.required<number>();
+  isLocked = input<boolean>(false);
   store = inject(FinanceStore);
   private readonly canvasScale = inject(CANVAS_SCALE, { optional: true });
   private destroyRef = inject(DestroyRef);
@@ -51,6 +52,7 @@ export class AssetCategoryComponent {
   });
 
   onDrop(event: CdkDragDrop<number>) {
+    if (this.isLocked()) return;
     this.store.moveSubAsset(
       this.monthIndex(),
       event.previousContainer.data, // fromAssetIndex
@@ -61,6 +63,7 @@ export class AssetCategoryComponent {
   }
 
   updateAmountFromInput(event: Event, subIndex: number, originalValue: number) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const newMarbleVal = parseCurrencyInputToMarbles(el.innerText, this.store.marbleMultiplier());
     if (newMarbleVal === null) return;
@@ -89,6 +92,7 @@ export class AssetCategoryComponent {
   private marbleTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
 
   updateMarbleAmount(subIndex: number, valText: string | number) {
+    if (this.isLocked()) return;
     const month = this.store.months()[this.monthIndex()];
     const cat = month?.assetCategories[this.index()];
     const sub = cat?.assets[subIndex];
@@ -123,6 +127,7 @@ export class AssetCategoryComponent {
   }
 
   updateTitle(event: Event, subIndex: number | null, originalValue: string) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const newValue = el.innerText.trim();
     if (newValue === (originalValue || '').trim()) return;
@@ -154,6 +159,7 @@ export class AssetCategoryComponent {
   }
 
   updateNote(event: Event, subIndex: number, originalValue: string | null | undefined) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLInputElement;
     const newValue = el.value.trim();
 
@@ -175,6 +181,7 @@ export class AssetCategoryComponent {
   }
 
   addNote(subIndex: number) {
+    if (this.isLocked()) return;
     this.store.addNote(this.monthIndex(), this.index(), subIndex);
     this.store.setActiveMenuId(null);
     setTimeout(() => {
@@ -183,19 +190,23 @@ export class AssetCategoryComponent {
   }
 
   addSubcategory() {
+    if (this.isLocked()) return;
     this.store.openAddBreakdownModal(this.monthIndex(), this.index());
     this.store.setActiveMenuId(null);
   }
 
   promptDeleteSub(subIndex: number) {
+    if (this.isLocked()) return;
     this.store.promptDelete(this.monthIndex(), 'asset', this.index(), subIndex);
   }
 
   promptDeleteAsset() {
+    if (this.isLocked()) return;
     this.store.promptDelete(this.monthIndex(), 'asset', this.index());
   }
 
   toggleMenu(evt: Event, menuId: string) {
+    if (this.isLocked()) return;
     evt.stopPropagation();
     if (this.store.activeMenuId() === menuId) {
       this.store.setActiveMenuId(null);

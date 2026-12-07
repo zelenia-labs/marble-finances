@@ -1,39 +1,74 @@
 <!-- Month Frame Container (The template for each month) -->
 <section
   class="relative bg-white rounded-[40px] shadow-[0px_2px_6px_rgba(0,0,0,0.08)] border border-gray-100 flex p-20 h-full w-fit">
-  <!-- Delete Month Button (Top-Right Corner) -->
-  <button
-    type="button"
-    (click)="tooltipService.hide(); store.promptDeleteMonth(monthIndex())"
-    (mousedown)="$event.stopPropagation()"
-    aria-label="Delete {{ formattedDate() }}"
-    (mouseenter)="tooltipService.show($event, 'Delete month')"
-    (mouseleave)="tooltipService.hide()"
-    class="btn-dismiss btn-dismiss--lg absolute top-[78px] right-20 z-10 shrink-0 interactive-element"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
-    </svg>
-  </button>
+  <!-- Month Actions (Top-Right Corner) -->
+  <div class="absolute top-[78px] right-20 z-10 flex items-center gap-3">
+    @if (isPastMonth()) {
+      <button
+        type="button"
+        data-testid="month-lock-toggle"
+        (click)="tooltipService.hide(); store.toggleMonthLock(monthIndex())"
+        (mousedown)="$event.stopPropagation()"
+        [attr.aria-label]="isLocked() ? 'Unlock ' + formattedDate() + ' for editing' : 'Lock ' + formattedDate()"
+        [attr.aria-pressed]="!isLocked()"
+        (mouseenter)="tooltipService.show($event, isLocked() ? 'Unlock month for editing' : 'Lock month')"
+        (mouseleave)="tooltipService.hide()"
+        class="btn-month-lock shrink-0 interactive-element"
+        [class.btn-month-lock--unlocked]="!isLocked()"
+      >
+        @if (isLocked()) {
+          <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/>
+          </svg>
+        } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M11 1a2 2 0 0 0-2 2v4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h5V3a3 3 0 0 1 6 0v4a.5.5 0 0 1-1 0V3a2 2 0 0 0-2-2z"/>
+          </svg>
+        }
+        <span>{{ isLocked() ? 'Locked' : 'Unlocked' }}</span>
+      </button>
+    }
+    @if (!isLocked()) {
+      <button
+        type="button"
+        (click)="tooltipService.hide(); store.promptDeleteMonth(monthIndex())"
+        (mousedown)="$event.stopPropagation()"
+        aria-label="Delete {{ formattedDate() }}"
+        (mouseenter)="tooltipService.show($event, 'Delete month')"
+        (mouseleave)="tooltipService.hide()"
+        class="btn-dismiss btn-dismiss--lg btn-dismiss--danger shrink-0 interactive-element"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+        </svg>
+      </button>
+    }
+  </div>
 
   <!-- Left Column: Report Details -->
   <div class="w-[440px] flex flex-col justify-start shrink-0 h-full">
     <!-- Month and Year -->
     <div class="flex-none">
-      <h1
-        class="text-[52px] font-black text-slate tracking-tighter mb-12 outline-none interactive-element select-none leading-none"
-        contenteditable="true" [innerText]="formattedDate()"
-        (blur)="updateOverview($event, 'date', formattedDate())"
-        (keydown.enter)="$event.preventDefault(); blurElement($event)"></h1>
+      @if (!isLocked()) {
+        <h1
+          class="text-[52px] font-black text-slate tracking-tighter mb-12 outline-none interactive-element select-none leading-none"
+          contenteditable="true" [innerText]="formattedDate()"
+          (blur)="updateOverview($event, 'date', formattedDate())"
+          (keydown.enter)="$event.preventDefault(); blurElement($event)"></h1>
+      } @else {
+        <h1
+          class="text-[52px] font-black text-slate tracking-tighter mb-12 outline-none select-none leading-none"
+          [innerText]="formattedDate()"></h1>
+      }
       <!-- Dynamic Components scoped to Month -->
-      <app-action-items [monthIndex]="monthIndex()" />
+      <app-action-items [monthIndex]="monthIndex()" [isLocked]="isLocked()" />
     </div>
 
     <!-- Singular Sidebar Module: Monthly Flow + Net Worth Summary -->
     <div
       class="flex-none mt-0 w-full bg-[#F5FAFE] rounded-[40px] p-8 border border-blue-50/50 shadow-[0px_2px_6px_rgba(0,0,0,0.08)] flex flex-col h-fit">
       <!-- Monthly Flow Section -->
-      <app-monthly-cash-flow [monthIndex]="monthIndex()" />
+      <app-monthly-cash-flow [monthIndex]="monthIndex()" [isLocked]="isLocked()" />
 
       <!-- Net Worth Summary Section -->
       <div class="flex flex-col mt-4" data-testid="net-worth-summary-section">
@@ -82,10 +117,10 @@
 
   <!-- Right Content: The Asset Category Mountain -->
   <div id="assetCategories-container" class="flex items-end gap-32 pl-32 transition-all duration-300" cdkDropList
-    cdkDropListOrientation="horizontal" (cdkDropListDropped)="onColumnDrop($event)" cdkDropListGroup>
+    cdkDropListOrientation="horizontal" [cdkDropListDisabled]="isLocked()" (cdkDropListDropped)="onColumnDrop($event)" cdkDropListGroup>
     @for (asset of assetCategories(); track asset.id; let i = $index) {
-    <app-asset-category cdkDrag [cdkDragStartDelay]="200" [cdkDragPreviewContainer]="'parent'"
-      class="cursor-grab active:cursor-grabbing" [asset]="asset" [index]="i" [monthIndex]="monthIndex()">
+    <app-asset-category cdkDrag [cdkDragDisabled]="isLocked()" [cdkDragStartDelay]="200" [cdkDragPreviewContainer]="'parent'"
+      [class.cursor-grab]="!isLocked()" [class.active:cursor-grabbing]="!isLocked()" [asset]="asset" [index]="i" [monthIndex]="monthIndex()" [isLocked]="isLocked()">
       <!-- Custom Placeholder for the Column -->
       <div *cdkDragPlaceholder
         class="bg-gray-50/30 border-2 border-dashed border-gray-100 rounded-[40px] w-64 h-[600px] mb-16"></div>

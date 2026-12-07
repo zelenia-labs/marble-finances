@@ -143,7 +143,7 @@ export class PortfolioChartsModalComponent {
   private pendingPointer: { clientX: number; clientY: number } | null = null;
   private lastHoverKey: string | null = null;
 
-  activeIndex = signal(0);
+  activeIndex = this.store.activeChartIndex;
   isReady = signal(false);
   chartAreaSignal = signal<{ left: number, width: number } | null>(null);
   compositionChartArea = signal<{ left: number; width: number } | null>(null);
@@ -157,7 +157,7 @@ export class PortfolioChartsModalComponent {
 
     effect((onCleanup) => {
       if (this.isOpen()) {
-        this.activeIndex.set(0);
+        this.store.setActiveChartIndex(0);
         this.activeTooltip.set(null);
         this.focusedLabel.set('');
         this.lastHoverKey = null;
@@ -664,7 +664,7 @@ export class PortfolioChartsModalComponent {
     if (this.activeIndex() !== index) {
       this.cancelPendingHoverFrame();
       this.lastHoverKey = null;
-      this.activeIndex.set(index);
+      this.store.setActiveChartIndex(index);
       this.activeTooltip.set(null);
       this.focusedLabel.set('');
     }
@@ -675,10 +675,10 @@ export class PortfolioChartsModalComponent {
     const width = el.clientWidth || window.innerWidth || 1;
     this.cancelPendingHoverFrame();
     this.lastHoverKey = null;
-    this.activeIndex.set(index);
+    this.store.setActiveChartIndex(index);
     this.activeTooltip.set(null);
     this.focusedLabel.set('');
-    el.scrollTo({ left: index * width, behavior: 'smooth' });
+    el.scrollTo?.({ left: index * width, behavior: 'smooth' });
   }
 
   next() {

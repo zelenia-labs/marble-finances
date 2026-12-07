@@ -144,6 +144,8 @@ export interface MarbleFinancesState {
   importModalTab: 'guide' | 'validator';
   importInitialText: string;
   importInitialFileName: string;
+  unlockedMonthIds: string[];
+  activeChartIndex: number;
 }
 
 const initialState: MarbleFinancesState = {
@@ -186,6 +188,8 @@ const initialState: MarbleFinancesState = {
   importModalTab: 'guide',
   importInitialText: '',
   importInitialFileName: '',
+  unlockedMonthIds: [],
+  activeChartIndex: 0,
 };
 
 export { formatHumanUSD } from '../utils/financial-format.util';
@@ -254,6 +258,7 @@ export const FinanceStore = signalStore(
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
         isInitialLoading: false,
+        unlockedMonthIds: [],
       });
     },
     createFreshPortfolio() {
@@ -275,6 +280,7 @@ export const FinanceStore = signalStore(
         isUnloadModalOpen: false,
         deleteMonthIndex: null,
         isInitialLoading: false,
+        unlockedMonthIds: [],
       });
     },
     exportData() {
@@ -307,6 +313,7 @@ export const FinanceStore = signalStore(
           isUnloadModalOpen: false,
           isInitialLoading: false,
           activeTimelineIndex: Math.max(0, data.months.length - 1),
+          unlockedMonthIds: [],
         });
       }
     },
@@ -326,6 +333,7 @@ export const FinanceStore = signalStore(
         importInitialText: '',
         importInitialFileName: '',
         activeTimelineIndex: Math.max(0, data.months.length - 1),
+        unlockedMonthIds: [],
       });
     },
     async importFileWithReport(file: File) {
@@ -352,6 +360,7 @@ export const FinanceStore = signalStore(
           importInitialText: '',
           importInitialFileName: '',
           activeTimelineIndex: Math.max(0, result.portfolio.months.length - 1),
+          unlockedMonthIds: [],
         });
       } else {
         patchState(store, {
@@ -594,7 +603,13 @@ export const FinanceStore = signalStore(
     setFlowGridSize(val: number) { patchState(store, { flowGridSize: val }); },
     toggleFlowPanel() { patchState(store, (s) => ({ isFlowPanelOpen: !s.isFlowPanelOpen })); },
     toggleCharts(isOpen?: boolean) {
-      patchState(store, (s) => ({ isChartsModalOpen: isOpen !== undefined ? isOpen : !s.isChartsModalOpen }));
+      patchState(store, (s) => ({
+        isChartsModalOpen: isOpen !== undefined ? isOpen : !s.isChartsModalOpen,
+        activeChartIndex: 0,
+      }));
+    },
+    setActiveChartIndex(index: number) {
+      patchState(store, { activeChartIndex: index === 1 ? 1 : 0 });
     },
     setActiveMenuId(activeMenuId: string | null) { patchState(store, { activeMenuId }); },
     toggleHistory() { patchState(store, (s) => ({ isHistoryOpen: !s.isHistoryOpen })); },
@@ -766,9 +781,37 @@ export const FinanceStore = signalStore(
         deleteMonthIndex: null,
         compareState: clearCompare ? null : compare,
         isCompareRibbonVisible: clearCompare ? false : store.isCompareRibbonVisible(),
+        unlockedMonthIds: store.unlockedMonthIds().filter((id) => id !== removed.id),
       });
       store.recordChange('Deleted Month', `Removed ${removed.date}`);
       store.reconcileUnsavedState();
+    },
+    isPastMonth(monthIndex: number): boolean {
+      return monthIndex >= 0 && monthIndex < store.months().length - 1;
+    },
+    isMonthLocked(monthIndex: number): boolean {
+      const months = store.months();
+      if (monthIndex < 0 || monthIndex >= months.length - 1) {
+        return false;
+      }
+      const month = months[monthIndex];
+      return month ? !store.unlockedMonthIds().includes(month.id) : false;
+    },
+    toggleMonthLock(monthIndex: number) {
+      const months = store.months();
+      if (monthIndex < 0 || monthIndex >= months.length - 1) {
+        return;
+      }
+      const month = months[monthIndex];
+      if (!month) return;
+      const currentUnlocked = store.unlockedMonthIds();
+      const isCurrentlyUnlocked = currentUnlocked.includes(month.id);
+      patchState(store, {
+        unlockedMonthIds: isCurrentlyUnlocked
+          ? currentUnlocked.filter((id) => id !== month.id)
+          : [...currentUnlocked, month.id],
+        ...(isCurrentlyUnlocked ? { activeMenuId: null } : {}),
+      });
     },
   })),
   withComputed((store, calculator = inject(FinanceCalculatorService)) => ({

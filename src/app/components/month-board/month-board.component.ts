@@ -34,6 +34,8 @@ export class MonthBoardComponent {
   monthRecord = computed(() => this.store.months()[this.monthIndex()]);
   formattedDate = computed(() => formatFullMonthDate(this.monthRecord().date));
   assetCategories = computed(() => this.monthRecord().assetCategories);
+  isPastMonth = computed(() => this.store.isPastMonth(this.monthIndex()));
+  isLocked = computed(() => this.store.isMonthLocked(this.monthIndex()));
 
   stats = computed(
     () =>
@@ -63,6 +65,7 @@ export class MonthBoardComponent {
     field: 'grossAnnual' | 'netAnnual' | 'netMonthly' | 'date',
     originalValue: string,
   ) {
+    if (this.isLocked()) return;
     const el = event.target as HTMLElement;
     const rawTrimmed = el.innerText.trim();
     if (!rawTrimmed) return;
@@ -82,6 +85,7 @@ export class MonthBoardComponent {
   }
 
   onColumnDrop(event: CdkDragDrop<unknown>) {
+    if (this.isLocked()) return;
     this.store.reorderAssets(this.monthIndex(), event.previousIndex, event.currentIndex);
   }
 

@@ -37,7 +37,7 @@ export interface RenderElement {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './marble-stack.component.html',
   host: {
-    '(mousedown)': '$event.stopPropagation()',
+    '(mousedown)': 'onHostMouseDown($event)',
   },
 })
 export class MarbleStackComponent {
@@ -47,6 +47,7 @@ export class MarbleStackComponent {
   size = input<number>(5);
   useThresholdRounding = input<boolean>(false);
   maxTier = input<'penta' | 'viginti'>('viginti');
+  readOnly = input<boolean>(false);
 
   amountChanged = output<number>();
   store = inject(FinanceStore);
@@ -229,7 +230,14 @@ export class MarbleStackComponent {
     return slot.activeRemaining < slot.value;
   }
 
+  onHostMouseDown(evt: MouseEvent) {
+    if (!this.readOnly()) {
+      evt.stopPropagation();
+    }
+  }
+
   isGhostInHoverRange(slot: GridSlot): boolean {
+    if (this.readOnly()) return false;
     if (!this.isGhost(slot)) return false;
     const hovered = this.hoveredSlotIdx();
     if (hovered === null) return false;
@@ -260,7 +268,14 @@ export class MarbleStackComponent {
     return slot.baseValue + slot.idx + (isHalfPos ? 0.5 : 1);
   }
 
+  onSlotMouseEnter(evt: MouseEvent, slot: GridSlot) {
+    if (this.readOnly()) return;
+    this.onSlotEnter(evt, slot);
+    this.showTooltip(evt, this.formatUSD(this.getHoverValue(evt, slot)));
+  }
+
   onSlotEnter(evt: MouseEvent, slot: GridSlot) {
+    if (this.readOnly()) return;
     if (this.isGhost(slot)) {
       this.hoveredSlotIdx.set(slot.idx);
       const target = evt.currentTarget as HTMLElement | null;
@@ -271,6 +286,7 @@ export class MarbleStackComponent {
   }
 
   onSlotMouseMove(evt: MouseEvent, slot: GridSlot) {
+    if (this.readOnly()) return;
     const target = evt.currentTarget as HTMLElement | null;
     if (!target) return;
     const rect = target.getBoundingClientRect();
@@ -288,12 +304,14 @@ export class MarbleStackComponent {
   }
 
   onBlockClick(newAmount: number) {
+    if (this.readOnly()) return;
     this.hoveredSlotIdx.set(null);
     this.hideTooltip();
     this.amountChanged.emit(Math.max(0, newAmount));
   }
 
   onSlotClick(evt: Event, slot: GridSlot) {
+    if (this.readOnly()) return;
     let isHalfClick = false;
     if (evt instanceof MouseEvent) {
       const target = evt.currentTarget as HTMLElement | null;

@@ -17,6 +17,10 @@ export class AppHeaderComponent {
   isOverflowOpen = input<boolean>(false);
   saveStatus = signal<'saving' | 'saved'>('saved');
 
+  activeChartTitle = computed(() =>
+    this.store.activeChartIndex() === 1 ? 'Total Value & Projections' : 'Portfolio Composition',
+  );
+
   latestSavedChange = computed(() => {
     const changelog = this.store.changelog();
     const latest = changelog[changelog.length - 1];

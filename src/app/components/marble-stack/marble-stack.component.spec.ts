@@ -364,5 +364,21 @@ describe('MarbleStackComponent — Regression Tests', () => {
       );
       expect(val).toBe(1);
     });
+
+    it('should suppress clicks and interactive ARIA attributes when readOnly is true', () => {
+      const emitted: number[] = [];
+      fixture.componentInstance.amountChanged.subscribe((v) => emitted.push(v));
+      fixture.componentRef.setInput('val', 30);
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      const buttons = fixture.debugElement.nativeElement.querySelectorAll('[role="button"]');
+      expect(buttons.length).toBe(0);
+
+      const slot = fixture.componentInstance.gridSlots()[0];
+      fixture.componentInstance.onBlockClick(5);
+      fixture.componentInstance.onSlotClick(new MouseEvent('click'), slot);
+      expect(emitted).toEqual([]);
+    });
   });
 });

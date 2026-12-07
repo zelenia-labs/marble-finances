@@ -13,8 +13,11 @@ describe('AppHeaderComponent', () => {
   let mockStore: {
     months: ReturnType<typeof signal<unknown[]>>;
     isTimelineOpen: ReturnType<typeof signal<boolean>>;
+    isChartsModalOpen: ReturnType<typeof signal<boolean>>;
+    activeChartIndex: ReturnType<typeof signal<number>>;
     changelog: ReturnType<typeof signal<{ id: string; label?: string; details?: string }[]>>;
     undo: ReturnType<typeof vi.fn>;
+    toggleCharts: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -22,8 +25,11 @@ describe('AppHeaderComponent', () => {
     mockStore = {
       months: signal([{ id: 'm1', date: 'January 2024' }]),
       isTimelineOpen: signal(false),
+      isChartsModalOpen: signal(false),
+      activeChartIndex: signal(0),
       changelog: signal([{ id: 'c1' }, { id: 'c2' }]),
       undo: vi.fn(),
+      toggleCharts: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -165,5 +171,36 @@ describe('AppHeaderComponent', () => {
     component.toggleHistory.subscribe(historySpy);
     pill.nativeElement.click();
     expect(historySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep Marble Finances branding, swap to Portfolio Analysis heading, and show close button when charts modal is open', () => {
+    mockStore.isChartsModalOpen.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Marble Finances');
+    const heading = fixture.debugElement.query(By.css('h2'));
+    expect(heading).not.toBeNull();
+    expect(heading.nativeElement.textContent.trim()).toBe('Portfolio Analysis');
+
+    const breadcrumb = fixture.debugElement.query(By.css('[data-testid="analysis-chart-breadcrumb"]'));
+    expect(breadcrumb).not.toBeNull();
+    expect(breadcrumb.nativeElement.textContent.trim()).toBe('Portfolio Composition');
+
+    mockStore.activeChartIndex.set(1);
+    fixture.detectChanges();
+    expect(breadcrumb.nativeElement.textContent.trim()).toBe('Total Value & Projections');
+
+    expect(fixture.debugElement.query(By.css('nav[aria-label="Timeline navigation"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('nav[aria-label="Application actions"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="header-save-status"]'))).toBeNull();
+
+    const closeBtn = fixture.debugElement.query(
+      By.css('button[aria-label="Close Portfolio Analysis"]'),
+    );
+    expect(closeBtn).not.toBeNull();
+    expect(closeBtn.nativeElement.classList.contains('btn-dismiss')).toBe(true);
+
+    closeBtn.nativeElement.click();
+    expect(mockStore.toggleCharts).toHaveBeenCalledWith(false);
   });
 });
