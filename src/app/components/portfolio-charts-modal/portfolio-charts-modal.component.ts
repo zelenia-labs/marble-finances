@@ -1,3 +1,6 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { DOCUMENT } from '@angular/common';
+import { form, FormField, min } from '@angular/forms/signals';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +33,11 @@ import {
 } from 'chart.js';
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { FinanceStore, sumAssets } from '../../store/finance.store';
+import {
+  ChartAreaBounds,
+  createAreaSyncPlugin,
+  createGapBandPlugin,
+} from '../../utils/chart-plugins.util';
 import { hexToRgba } from '../../utils/color.util';
 import {
   buildContinuousTimeline,
@@ -109,7 +117,7 @@ interface TimelineLabel {
 
 @Component({
   selector: 'app-portfolio-charts-modal',
-  imports: [BaseChartDirective],
+  imports: [BaseChartDirective, A11yModule, FormField],
   providers: [
     provideCharts({
       registerables: [
@@ -133,7 +141,10 @@ interface TimelineLabel {
 })
 export class PortfolioChartsModalComponent {
   store = inject(FinanceStore);
+  private readonly document = inject(DOCUMENT);
   private destroyRef = inject(DestroyRef);
+  private previouslyFocusedElement: HTMLElement | null = null;
+  private wasOpen = false;
 
   private gradientCache = new Map<string, CanvasGradient>();
   private hoverRafId: number | null = null;
@@ -153,7 +164,21 @@ export class PortfolioChartsModalComponent {
     this.destroyRef.onDestroy(() => this.cancelPendingHoverFrame());
 
     effect((onCleanup) => {
-      if (this.isOpen()) {
+      const open = this.isOpen();
+      if (open && !this.wasOpen) {
+        this.previouslyFocusedElement =
+          this.document.activeElement instanceof HTMLElement
+            ? this.document.activeElement
+            : null;
+      } else if (!open && this.wasOpen) {
+        if (this.previouslyFocusedElement?.isConnected) {
+          this.previouslyFocusedElement.focus();
+        }
+        this.previouslyFocusedElement = null;
+      }
+      this.wasOpen = open;
+
+      if (open) {
         this.store.setActiveChartIndex(0);
         this.activeTooltip.set(null);
         this.focusedLabel.set('');
@@ -185,12 +210,34 @@ export class PortfolioChartsModalComponent {
   }
 
   stackedPlugins: Plugin<'line'>[] = [
-    this.createGapBandPlugin('gapBand_composition', () => this.historicalSlots().map((s) => s.isRecorded)),
-    this.createAreaSyncPlugin('composition'),
+    createGapBandPlugin('gapBand_composition', () =>
+      this.historicalSlots().map((s) => s.isRecorded),
+    ),
+    createAreaSyncPlugin(
+      'composition',
+      (next: ChartAreaBounds) => {
+        this.compositionChartArea.set(next);
+        if (this.activeIndex() === 0) {
+          this.chartAreaSignal.set(next);
+        }
+      },
+      () => this.compositionChartArea(),
+    ),
   ];
   linePlugins: Plugin<'line'>[] = [
-    this.createGapBandPlugin('gapBand_projection', () => this.historicalSlots().map((s) => s.isRecorded)),
-    this.createAreaSyncPlugin('projection'),
+    createGapBandPlugin('gapBand_projection', () =>
+      this.historicalSlots().map((s) => s.isRecorded),
+    ),
+    createAreaSyncPlugin(
+      'projection',
+      (next: ChartAreaBounds) => {
+        this.projectionChartArea.set(next);
+        if (this.activeIndex() === 1) {
+          this.chartAreaSignal.set(next);
+        }
+      },
+      () => this.projectionChartArea(),
+    ),
   ];
 
   private getSectionGradient(
@@ -286,73 +333,15 @@ export class PortfolioChartsModalComponent {
     return grad;
   }
 
-  private createGapBandPlugin(id: string, getIsRecorded: () => boolean[]): Plugin<'line'> {
-    return {
-      id,
-      beforeDatasetsDraw: (chart: Chart<'line'>) => {
-        const isRecorded = getIsRecorded();
-        const xScale = chart.scales['x'];
-        const chartArea = chart.chartArea;
-        if (!xScale || !chartArea || isRecorded.length === 0) return;
 
-        const ctx = chart.ctx;
-        ctx.save();
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
+  projectionModel = signal({ lowerBound: 2, upperBound: 3, futureMonths: 6 });
+  projectionForm = form(this.projectionModel, (s) => {
+    min(s.futureMonths, 1);
+  });
 
-        let i = 0;
-        while (i < isRecorded.length) {
-          if (!isRecorded[i]) {
-            const start = i;
-            while (i + 1 < isRecorded.length && !isRecorded[i + 1]) {
-              i++;
-            }
-            const end = i;
-            const leftX = start > 0 ? xScale.getPixelForValue(start - 1) : chartArea.left;
-            const rightX = end < isRecorded.length - 1 ? xScale.getPixelForValue(end + 1) : chartArea.right;
-            const width = Math.max(0, rightX - leftX);
-            if (width > 0) {
-              ctx.fillRect(leftX, chartArea.top, width, chartArea.bottom - chartArea.top);
-            }
-          }
-          i++;
-        }
-
-        ctx.restore();
-      },
-    };
-  }
-
-  private createAreaSyncPlugin(target: 'composition' | 'projection'): Plugin<'line'> {
-    return {
-      id: `syncChartArea_${target}`,
-      afterDraw: (chart: Chart<'line'>) => {
-        const area = chart.chartArea;
-        if (!area) return;
-        const targetSig = target === 'composition' ? this.compositionChartArea : this.projectionChartArea;
-        const prev = targetSig();
-        if (
-          !prev ||
-          Math.abs(prev.left - area.left) > 0.5 ||
-          Math.abs(prev.width - area.width) > 0.5
-        ) {
-          const next = { left: area.left, width: area.width };
-          requestAnimationFrame(() => {
-            targetSig.set(next);
-            if (
-              (target === 'composition' && this.activeIndex() === 0) ||
-              (target === 'projection' && this.activeIndex() === 1)
-            ) {
-              this.chartAreaSignal.set(next);
-            }
-          });
-        }
-      },
-    };
-  }
-
-  lowerBound = signal(2); // 2%
-  upperBound = signal(3); // 3%
-  futureMonths = signal(6);
+  lowerBound = computed(() => this.projectionModel().lowerBound);
+  upperBound = computed(() => this.projectionModel().upperBound);
+  futureMonths = computed(() => this.projectionModel().futureMonths);
 
   // Design-system color constants (mirrors CSS token values for use in Chart.js)
   private static readonly COLOR_BORDER_CARD = '#F3F4F6'; // --color-border-card
@@ -845,10 +834,15 @@ export class PortfolioChartsModalComponent {
 
   updateInput(field: 'lowerBound' | 'upperBound' | 'futureMonths', e: Event) {
     const val = parseFloat((e.target as HTMLInputElement).value);
-    if (!isNaN(val)) {
-      if (field === 'lowerBound') this.lowerBound.set(val);
-      if (field === 'upperBound') this.upperBound.set(val);
-      if (field === 'futureMonths') this.futureMonths.set(Math.max(1, Math.min(60, val)));
+    if (!Number.isNaN(val)) {
+      if (field === 'lowerBound') this.projectionModel.update((m) => ({ ...m, lowerBound: val }));
+      if (field === 'upperBound') this.projectionModel.update((m) => ({ ...m, upperBound: val }));
+      if (field === 'futureMonths') {
+        this.projectionModel.update((m) => ({
+          ...m,
+          futureMonths: Math.max(1, Math.min(60, val)),
+        }));
+      }
     }
   }
 }

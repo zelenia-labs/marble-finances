@@ -438,3 +438,45 @@ describe('FinanceStore: Computed Properties, Month Edits & Import', () => {
     expect(store.unlockedMonthIds()).toEqual([]);
   });
 });
+
+describe('FinanceStore: Startup Persistence Guard', () => {
+  it('should not persist empty state while initial demo data is still loading', async () => {
+    vi.useFakeTimers();
+    try {
+      const mockPersistence = {
+        loadMainState: vi.fn().mockReturnValue(null),
+        loadChangelog: vi.fn().mockReturnValue([]),
+        saveMainState: vi.fn(),
+        saveChangelog: vi.fn(),
+        sanitizeMonths: vi.fn((m) => m),
+        unloadData: vi.fn(),
+        exportData: vi.fn(),
+        importData: vi.fn(),
+      };
+
+      TestBed.configureTestingModule({
+        providers: [
+          FinanceStore,
+          { provide: FinancePersistenceService, useValue: mockPersistence },
+        ],
+      });
+
+      const store = TestBed.inject(FinanceStore);
+      TestBed.flushEffects();
+
+      expect(store.isInitialLoading()).toBe(true);
+      expect(mockPersistence.saveMainState).not.toHaveBeenCalled();
+      expect(mockPersistence.saveChangelog).not.toHaveBeenCalled();
+
+      await store.loadInitialState();
+      TestBed.flushEffects();
+
+      vi.advanceTimersByTime(300);
+
+      expect(store.isInitialLoading()).toBe(false);
+      expect(mockPersistence.saveMainState).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

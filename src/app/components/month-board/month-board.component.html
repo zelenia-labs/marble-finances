@@ -9,7 +9,7 @@
         data-testid="month-lock-toggle"
         (click)="tooltipService.hide(); store.toggleMonthLock(monthIndex())"
         (mousedown)="$event.stopPropagation()"
-        [attr.aria-label]="isLocked() ? 'Unlock ' + formattedDate() + ' for editing' : 'Lock ' + formattedDate()"
+        [attr.aria-label]="isLocked() ? 'Locked — unlock ' + formattedDate() + ' for editing' : 'Unlocked — lock ' + formattedDate()"
         [attr.aria-pressed]="!isLocked()"
         (mouseenter)="tooltipService.show($event, isLocked() ? 'Unlock month for editing' : 'Lock month')"
         (mouseleave)="tooltipService.hide()"
@@ -50,15 +50,15 @@
     <!-- Month and Year -->
     <div class="flex-none">
       @if (!isLocked()) {
-        <h1
+        <h2
           class="text-[52px] font-black text-slate tracking-tighter mb-12 outline-none interactive-element select-none leading-none"
           contenteditable="true" [innerText]="formattedDate()"
           (blur)="updateOverview($event, 'date', formattedDate())"
-          (keydown.enter)="$event.preventDefault(); blurElement($event)"></h1>
+          (keydown.enter)="$event.preventDefault(); blurElement($event)"></h2>
       } @else {
-        <h1
+        <h2
           class="text-[52px] font-black text-slate tracking-tighter mb-12 outline-none select-none leading-none"
-          [innerText]="formattedDate()"></h1>
+          [innerText]="formattedDate()"></h2>
       }
       <!-- Dynamic Components scoped to Month -->
       <app-action-items [monthIndex]="monthIndex()" [isLocked]="isLocked()" />
@@ -83,12 +83,12 @@
             <div class="flex flex-col items-center" data-testid="cash-investments-ratio">
               <!-- Top: Labels Context (TOTAL SAVINGS Standard) -->
               <div class="flex justify-between w-full mb-1.5">
-                <h4 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
+                <h3 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
                   Cash
-                </h4>
-                <h4 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
+                </h3>
+                <h3 class="text-[13px] font-black uppercase text-slate-500 tracking-widest">
                   Investments
-                </h4>
+                </h3>
               </div>
               <!-- Middle: The Visual Hero with 2px White Pivot Line -->
               <div class="h-[8px] w-full flex rounded-full overflow-hidden mb-2.5 relative">
@@ -116,7 +116,7 @@
   </div>
 
   <!-- Right Content: The Asset Category Mountain -->
-  <div id="assetCategories-container" class="flex items-end gap-32 pl-32 transition-all duration-300" cdkDropList
+  <div [id]="'assetCategories-container-' + monthIndex()" class="flex items-end gap-32 pl-32 transition-all duration-300" cdkDropList
     cdkDropListOrientation="horizontal" [cdkDropListDisabled]="isLocked()" (cdkDropListDropped)="onColumnDrop($event)" cdkDropListGroup>
     @for (asset of assetCategories(); track asset.id; let i = $index) {
     <app-asset-category cdkDrag [cdkDragDisabled]="isLocked()" [cdkDragStartDelay]="200" [cdkDragPreviewContainer]="'parent'"

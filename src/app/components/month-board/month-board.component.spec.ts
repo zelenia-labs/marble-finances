@@ -82,7 +82,7 @@ describe('MonthBoardComponent', () => {
 
   it('should keep the inline editable month title active without an Edit Month modal button', () => {
     const forwardSpy = vi.spyOn(store, 'promptForwardUpdate');
-    const heading = fixture.debugElement.query(By.css('h1[contenteditable="true"]'));
+    const heading = fixture.debugElement.query(By.css('h2[contenteditable="true"]'));
     expect(heading).not.toBeNull();
     expect(heading.nativeElement.innerText).toBe('January 2026');
 
@@ -158,7 +158,7 @@ describe('MonthBoardComponent', () => {
     expect(lockBtn.nativeElement.classList.contains('btn-month-lock')).toBe(true);
     expect(lockBtn.nativeElement.textContent.trim()).toBe('Locked');
     expect(fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'))).toBeNull();
-    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('h2[contenteditable="true"]'))).toBeNull();
 
     // Click lock button -> unlocks for current session
     lockBtn.nativeElement.click();
@@ -170,7 +170,7 @@ describe('MonthBoardComponent', () => {
     const unlockedDeleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'));
     expect(unlockedDeleteBtn).not.toBeNull();
     expect(unlockedDeleteBtn.nativeElement.classList.contains('btn-dismiss--danger')).toBe(true);
-    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('h2[contenteditable="true"]'))).not.toBeNull();
 
     // Click again -> re-locks
     lockBtn.nativeElement.click();
@@ -178,6 +178,6 @@ describe('MonthBoardComponent', () => {
 
     expect(lockBtn.nativeElement.getAttribute('aria-pressed')).toBe('false');
     expect(fixture.debugElement.query(By.css('button[aria-label="Delete October 2026"]'))).toBeNull();
-    expect(fixture.debugElement.query(By.css('h1[contenteditable="true"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('h2[contenteditable="true"]'))).toBeNull();
   });
 });

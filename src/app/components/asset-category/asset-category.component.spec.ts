@@ -108,7 +108,7 @@ describe('AssetCategoryComponent — Regression Tests', () => {
     fixture.detectChanges();
     expect(mockStore.setActiveMenuId).toHaveBeenCalledWith('menu_sub_0_0_0');
 
-    const categoryTitlePill = fixture.debugElement.query(By.css('[aria-label="Toggle category menu"]'));
+    const categoryTitlePill = fixture.debugElement.query(By.css('[aria-label*="Toggle category menu"]'));
     expect(categoryTitlePill).toBeTruthy();
 
     const catEditableSpan = categoryTitlePill.query(By.css('span[contenteditable="true"]'));

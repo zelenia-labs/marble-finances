@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { form, FormField } from '@angular/forms/signals';
 import {
   AI_CONVERSION_PROMPT,
   ImportValidationResult,
@@ -19,7 +20,7 @@ import { ModalButton, ModalComponent } from './modal.component';
 
 @Component({
   selector: 'app-import-guide-modal',
-  imports: [ModalComponent],
+  imports: [ModalComponent, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import-guide-modal.component.html',
   styleUrl: './import-guide-modal.component.css',
@@ -31,6 +32,8 @@ export class ImportGuideModalComponent {
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   activeTab = signal<'guide' | 'validator'>('guide');
+  validatorModel = signal({ rawInput: '' });
+  validatorForm = form(this.validatorModel);
   rawInput = signal<string>('');
   fileName = signal<string>('');
   amountUnit = signal<'marbles' | 'usd'>('marbles');
@@ -58,6 +61,24 @@ export class ImportGuideModalComponent {
   });
 
   constructor() {
+    effect(() => {
+      const raw = this.rawInput();
+      untracked(() => {
+        if (this.validatorModel().rawInput !== raw) {
+          this.validatorModel.set({ rawInput: raw });
+        }
+      });
+    });
+
+    effect(() => {
+      const modelRaw = this.validatorModel().rawInput;
+      untracked(() => {
+        if (this.rawInput() !== modelRaw) {
+          this.rawInput.set(modelRaw);
+        }
+      });
+    });
+
     effect(() => {
       const isOpen = this.store.isImportModalOpen();
       const tab = this.store.importModalTab();
@@ -87,6 +108,18 @@ export class ImportGuideModalComponent {
 
   selectTab(tab: 'guide' | 'validator') {
     this.activeTab.set(tab);
+  }
+
+  onRawInputCleared() {
+    this.fileName.set('');
+    if (!this.validatorModel().rawInput.trim()) {
+      this.validationResult.set(null);
+    }
+  }
+
+  onValidateSubmit(event: Event) {
+    event.preventDefault();
+    this.runValidation();
   }
 
   onInputChanged(event: Event) {

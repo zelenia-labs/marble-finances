@@ -13,6 +13,7 @@ import {
 export class FinancePersistenceService {
   private readonly STORAGE_KEY = 'marble_finance_multi_data';
   private readonly CHANGELOG_KEY = 'marble_changelog';
+  private readonly MAX_CHANGELOG_BYTES = 512 * 1024;
   private importService = inject(PortfolioImportService);
 
   saveMainState(state: unknown): void {
@@ -28,7 +29,13 @@ export class FinancePersistenceService {
   saveChangelog(changelog: ChangelogEntry[]): void {
     if (typeof window !== 'undefined' && window.sessionStorage) {
       try {
-        window.sessionStorage.setItem(this.CHANGELOG_KEY, JSON.stringify(changelog));
+        let entries = changelog;
+        let serialized = JSON.stringify(entries);
+        while (entries.length > 0 && serialized.length > this.MAX_CHANGELOG_BYTES) {
+          entries = entries.slice(1);
+          serialized = JSON.stringify(entries);
+        }
+        window.sessionStorage.setItem(this.CHANGELOG_KEY, serialized);
       } catch (e) {
         console.warn('Failed to persist changelog to sessionStorage', e);
       }
@@ -130,9 +137,6 @@ export class FinancePersistenceService {
       const parsed = JSON.parse(text);
       if (!this.isValidImportedPortfolio(parsed)) {
         console.warn('Imported file fails validation check.');
-        if (typeof window !== 'undefined' && window.alert) {
-          window.alert('Failed to import file: Invalid portfolio data schema.');
-        }
         return null;
       }
       return parsed;

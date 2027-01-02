@@ -27,6 +27,6 @@ test.describe('Import Guide & Validation', () => {
     await expect(page.getByRole('status')).toContainText('Valid CSV portfolio ready to import');
 
     await page.getByRole('button', { name: 'Import Portfolio' }).click();
-    await expect(page.locator('h1', { hasText: 'January 2026' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'January 2026' })).toBeVisible();
   });
 });

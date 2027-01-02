@@ -1,5 +1,12 @@
 @if (isOpen()) {
-  <div class="fixed inset-0 z-150 bg-canvas/95 backdrop-blur-md flex flex-col items-center">
+  <div
+    class="fixed inset-0 z-150 bg-canvas/95 backdrop-blur-md flex flex-col items-center"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Portfolio Analysis"
+    [cdkTrapFocus]="isOpen()"
+    [cdkTrapFocusAutoCapture]="isOpen()"
+  >
     <!-- Stacked In-DOM Views (toggled without removing from DOM) -->
     <div class="relative w-full h-full overflow-hidden">
       
@@ -30,8 +37,8 @@
                           <div class="relative inline-flex flex-col items-start mt-2 min-h-[14px]">
                             @if (label.showMonthLabel) {
                               <span class="text-[10px] font-bold tracking-normal whitespace-nowrap leading-[14px]"
-                                    [class.text-slate-400]="label.isRecorded"
-                                    [class.text-slate-300]="!label.isRecorded"
+                                    [class.text-slate-600]="label.isRecorded"
+                                    [class.text-slate-500]="!label.isRecorded"
                                     [attr.title]="label.month + ' ' + label.year">{{ label.shortMonth }}</span>
                             }
                             @if (label.showYearLabel) {
@@ -60,24 +67,29 @@
         [inert]="activeIndex() !== 1"
       >
          <div class="flex flex-col items-center gap-4 mb-6">
-            <div class="flex gap-4 text-slate text-sm font-bold items-center bg-white px-5 py-2.5 rounded-full shadow-sm border border-gray-200">
+            <form
+              class="flex gap-4 text-slate text-sm font-bold items-center bg-white px-5 py-2.5 rounded-full shadow-sm border border-gray-200"
+              (submit)="$event.preventDefault()"
+              toolname="configure_portfolio_projection"
+              tooldescription="Adjust low growth rate, high growth rate, and future month horizon for portfolio projections"
+            >
               <div class="flex items-center gap-2">
-                <span class="text-xs uppercase tracking-widest text-gray-400">Low</span>
-                <input id="lowerBoundInput" type="number" [value]="lowerBound()" (input)="updateInput('lowerBound', $event)" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
-                <span class="text-gray-400">%</span>
+                <label for="lowerBoundInput" class="text-xs uppercase tracking-widest text-gray-600">Low</label>
+                <input id="lowerBoundInput" type="number" [formField]="projectionForm.lowerBound" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
+                <span class="text-gray-600">%</span>
               </div>
               <div class="w-px h-6 bg-gray-200 mx-1"></div>
               <div class="flex items-center gap-2">
-                <span class="text-xs uppercase tracking-widest text-gray-400">High</span>
-                <input id="upperBoundInput" type="number" [value]="upperBound()" (input)="updateInput('upperBound', $event)" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
-                <span class="text-gray-400">%</span>
+                <label for="upperBoundInput" class="text-xs uppercase tracking-widest text-gray-600">High</label>
+                <input id="upperBoundInput" type="number" [formField]="projectionForm.upperBound" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
+                <span class="text-gray-600">%</span>
               </div>
               <div class="w-px h-6 bg-gray-200 mx-1"></div>
               <div class="flex items-center gap-2">
-                <span class="text-xs uppercase tracking-widest text-gray-400">Months</span>
-                <input id="futureMonthsInput" type="number" [value]="futureMonths()" (input)="updateInput('futureMonths', $event)" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
+                <label for="futureMonthsInput" class="text-xs uppercase tracking-widest text-gray-600">Months</label>
+                <input id="futureMonthsInput" type="number" [formField]="projectionForm.futureMonths" class="bg-gray-50 border border-gray-200 rounded-lg text-center w-14 py-1 hover:border-gray-300 focus:outline-none focus:border-emerald-400 transition-colors">
               </div>
-            </div>
+            </form>
         </div>
         <div class="w-full max-w-6xl h-[65vh] bg-white rounded-[40px] shadow-sm border border-gray-100 p-8 pb-24 flex flex-col select-none">
           @if (isReady()) {
@@ -94,8 +106,8 @@
                           <div class="relative inline-flex flex-col items-start mt-2 min-h-[14px]">
                             @if (label.showMonthLabel) {
                               <span class="text-[10px] font-bold tracking-normal whitespace-nowrap leading-[14px]"
-                                    [class.text-slate-400]="label.isRecorded || label.isProjected"
-                                    [class.text-slate-300]="!label.isRecorded && !label.isProjected"
+                                    [class.text-slate-600]="label.isRecorded || label.isProjected"
+                                    [class.text-slate-500]="!label.isRecorded && !label.isProjected"
                                     [attr.title]="label.month + ' ' + label.year">{{ label.shortMonth }}</span>
                             }
                             @if (label.showYearLabel) {

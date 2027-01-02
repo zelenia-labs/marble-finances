@@ -1,0 +1,17 @@
+{
+  "name": "Marble Finances",
+  "short_name": "Marble",
+  "description": "Visual personal finance tracker for managing monthly portfolios, expenses, savings, and investment assets.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F3ED",
+  "theme_color": "#F5F3ED",
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
