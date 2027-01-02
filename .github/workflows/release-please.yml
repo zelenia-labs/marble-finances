@@ -18,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
         id: release
         with:
           release-type: node
@@ -29,8 +29,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ fromJson(steps.release.outputs.pr).number }}
         run: |
-          PR_NUMBER="${{ fromJson(steps.release.outputs.pr).number }}"
           echo "Automatically merging Release PR #$PR_NUMBER in $GH_REPO..."
           gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash --admin || \
           gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash || \
@@ -49,6 +49,6 @@ jobs:
 
       - name: Publish GitHub Release
         if: ${{ steps.auto_merge.outputs.merged == 'true' }}
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
         with:
           release-type: node
