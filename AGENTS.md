@@ -2,10 +2,8 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## Development Environment
 
-- The AI's sandbox environment strictly blocks direct execution of NVM-managed node binaries (e.g., in `~/.nvm`) due to macOS sandbox constraints. 
-- **DO NOT** attempt to run `pnpm`, `npm`, `node`, or modify the `PATH` inside the sandbox to bypass this.
-- If a task requires a build, lint, or test check, you **MUST** ask the USER to run the command (e.g., `pnpm run build`) in their own local terminal.
-- Instruct the user to use pnpm instead of npm.
+- Node.js 26 is managed via pnpm (`pnpm runtime set node 26 -g`), which runs directly from `~/Library/pnpm/bin/` inside the sandbox.
+- Always use `pnpm` instead of `npm` for installs, scripts, lint, tests, and builds.
 
 
 ## Security rules
