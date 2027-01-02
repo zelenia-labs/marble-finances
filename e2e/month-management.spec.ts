@@ -12,7 +12,7 @@ test.describe('Month Management & Asset Creation', () => {
     const initialMonthName = `January ${year}`;
     const updatedMonthName = `March ${year}`;
 
-    const heading = portfolio.firstMonthBoard().locator('h1[contenteditable="true"]');
+    const heading = portfolio.firstMonthBoard().locator('h2[contenteditable="true"]');
     await expect(heading).toHaveText(initialMonthName);
     await heading.click();
     await heading.fill(updatedMonthName);

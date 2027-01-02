@@ -77,7 +77,7 @@
                 class="text-3xl font-black text-slate leading-none tracking-tighter whitespace-nowrap"
                 >{{ formatUSD(sub.val) }}</span
               >
-              <div class="bg-labelYellow/50 px-3 py-1 mt-1.5 rounded-sm">
+              <div class="bg-label-yellow/50 px-3 py-1 mt-1.5 rounded-sm">
                 <span class="text-xs font-bold tracking-wide text-slate whitespace-nowrap">{{
                   sub.label
                 }}</span>
@@ -142,33 +142,37 @@
               <!-- Interactive Label Area -->
               @if (!isLocked()) {
                 <div
-                  class="bg-label-yellow/50 px-3 py-1 mt-1.5 rounded-sm shadow-sm interactive-element relative"
+                  class="relative mt-1.5"
                   [class.z-30]="
                     store.activeMenuId() ===
                     'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex
                   "
-                  tabindex="0"
-                  role="button"
-                  [attr.aria-label]="sub.label + ' ' + formatUSD(sub.val)"
-                  (mousedown)="$event.stopPropagation()"
-                  (click)="
-                    toggleMenu($event, 'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex)
-                  "
-                  (keydown.enter)="
-                    toggleMenu($event, 'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex)
-                  "
                 >
-                  <span
-                    contenteditable="true"
-                    [innerText]="sub.label"
-                    (blur)="updateTitle($event, subIndex, sub.label)"
-                    (keydown.enter)="onEnterDown($event)"
-                    (focus)="selectAll($event)"
-                    (dblclick)="onDblClick($event)"
+                  <div
+                    class="bg-label-yellow/50 px-3 py-1 rounded-sm shadow-sm interactive-element"
+                    tabindex="0"
+                    role="button"
+                    [attr.aria-label]="sub.label + ' ' + formatUSD(sub.val)"
                     (mousedown)="$event.stopPropagation()"
-                    class="text-xs font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
+                    (click)="
+                      toggleMenu($event, 'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex)
+                    "
+                    (keydown.enter)="
+                      toggleMenu($event, 'menu_sub_' + monthIndex() + '_' + index() + '_' + subIndex)
+                    "
                   >
-                  </span>
+                    <span
+                      contenteditable="true"
+                      [innerText]="sub.label"
+                      (blur)="updateTitle($event, subIndex, sub.label)"
+                      (keydown.enter)="onEnterDown($event)"
+                      (focus)="selectAll($event)"
+                      (dblclick)="onDblClick($event)"
+                      (mousedown)="$event.stopPropagation()"
+                      class="text-xs font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
+                    >
+                    </span>
+                  </div>
 
                   <!-- Menu Modal -->
                   <div
@@ -199,14 +203,16 @@
                   >
                     @if (sub.note === null || sub.note === undefined) {
                       <button
+                        type="button"
                         (click)="addNote(subIndex)"
-                        class="text-xs font-bold text-gray-600 hover:text-assetBlue whitespace-nowrap interactive-element px-2 py-1"
+                        class="text-xs font-bold text-gray-600 hover:text-asset-blue whitespace-nowrap interactive-element px-2 py-1"
                       >
                         + Note
                       </button>
                       <div class="w-px bg-gray-200 my-1"></div>
                     }
                     <button
+                      type="button"
                       (click)="promptDeleteSub(subIndex)"
                       class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
                     >
@@ -244,6 +250,7 @@
                     type="text"
                     [value]="sub.note"
                     [id]="'note_' + monthIndex() + '_' + index() + '_' + subIndex"
+                    [attr.aria-label]="'Note for ' + sub.label"
                     placeholder="Add optional note..."
                     (mousedown)="$event.stopPropagation()"
                     (blur)="updateNote($event, subIndex, sub.note)"
@@ -276,26 +283,30 @@
       }}</span>
       @if (!isLocked()) {
         <div
-          class="bg-label-yellow px-5 py-2 mb-0.5 mt-2 rounded-sm shadow-sm interactive-element relative"
+          class="relative mb-0.5 mt-2"
           [class.z-30]="store.activeMenuId() === 'menu_main_' + monthIndex() + '_' + index()"
-          tabindex="0"
-          role="button"
-          aria-label="Toggle category menu"
-          (mousedown)="$event.stopPropagation()"
-          (click)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
-          (keydown.enter)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
         >
-          <span
-            contenteditable="true"
-            [innerText]="asset().label"
-            (blur)="updateTitle($event, null, asset().label)"
-            (keydown.enter)="onEnterDown($event)"
-            (focus)="selectAll($event)"
-            (dblclick)="onDblClick($event)"
+          <div
+            class="bg-label-yellow px-5 py-2 rounded-sm shadow-sm interactive-element"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="asset().label + ' — Toggle category menu'"
             (mousedown)="$event.stopPropagation()"
-            class="text-base font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
+            (click)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
+            (keydown.enter)="toggleMenu($event, 'menu_main_' + monthIndex() + '_' + index())"
           >
-          </span>
+            <span
+              contenteditable="true"
+              [innerText]="asset().label"
+              (blur)="updateTitle($event, null, asset().label)"
+              (keydown.enter)="onEnterDown($event)"
+              (focus)="selectAll($event)"
+              (dblclick)="onDblClick($event)"
+              (mousedown)="$event.stopPropagation()"
+              class="text-base font-bold tracking-wide text-slate outline-none select-text cursor-text inline-block min-w-[20px]"
+            >
+            </span>
+          </div>
 
           <div
             class="absolute top-full mt-2 left-0 bg-white shadow-lg border border-gray-100 rounded-md px-2 py-1 flex gap-2 z-60 transition-all duration-200"
@@ -315,13 +326,15 @@
             (keydown)="$event.stopPropagation()"
           >
             <button
+              type="button"
               (click)="addSubcategory()"
-              class="text-xs font-bold text-gray-600 hover:text-assetBlue whitespace-nowrap interactive-element px-2 py-1"
+              class="text-xs font-bold text-gray-600 hover:text-asset-blue whitespace-nowrap interactive-element px-2 py-1"
             >
               + Add
             </button>
             <div class="w-px bg-gray-200 my-1"></div>
             <button
+              type="button"
               (click)="promptDeleteAsset()"
               class="text-xs font-bold text-red-400 hover:text-red-600 interactive-element px-2 py-1"
             >

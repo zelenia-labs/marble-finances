@@ -14,6 +14,8 @@
   <!-- Modal Container -->
   <div
     class="bg-white rounded-[32px] shadow-2xl p-8 border border-gray-100 flex flex-col relative transition-all duration-300 max-w-[80vw]"
+    [cdkTrapFocus]="isOpen()"
+    [cdkTrapFocusAutoCapture]="isOpen()"
     [class]="widthClass()"
     [class.scale-95]="!isOpen()"
     [class.scale-100]="isOpen()"

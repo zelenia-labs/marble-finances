@@ -1,6 +1,10 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   ChangeDetectionStrategy,
+  effect,
+  inject,
   input,
   output,
 } from '@angular/core';
@@ -17,7 +21,7 @@ export interface ModalButton {
 
 @Component({
   selector: 'app-modal',
-  imports: [],
+  imports: [A11yModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './modal.component.html',
   host: {
@@ -25,6 +29,10 @@ export interface ModalButton {
   },
 })
 export class ModalComponent {
+  private readonly document = inject(DOCUMENT);
+  private previouslyFocusedElement: HTMLElement | null = null;
+  private wasOpen = false;
+
   isOpen = input<boolean>(false);
   title = input<string>('');
   description = input<string>('');
@@ -34,6 +42,24 @@ export class ModalComponent {
 
   // Unique ID for ARIA labeling
   readonly titleId = `modal-title-${++nextModalId}`;
+
+  constructor() {
+    effect(() => {
+      const open = this.isOpen();
+      if (open && !this.wasOpen) {
+        this.previouslyFocusedElement =
+          this.document.activeElement instanceof HTMLElement
+            ? this.document.activeElement
+            : null;
+      } else if (!open && this.wasOpen) {
+        if (this.previouslyFocusedElement?.isConnected) {
+          this.previouslyFocusedElement.focus();
+        }
+        this.previouslyFocusedElement = null;
+      }
+      this.wasOpen = open;
+    });
+  }
 
   onBackdropClick(event: MouseEvent) {
     if (this.isOpen() && event.target === event.currentTarget) {
