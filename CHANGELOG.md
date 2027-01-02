@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/zelenia-labs/marble-finances/compare/v2.2.0...v2.3.0) (2027-01-02)
+
+
+### Features
+
+* **deploy:** migrate hosting from GitHub Pages to Cloudflare Workers Static Assets ([#41](https://github.com/zelenia-labs/marble-finances/issues/41)) ([4dc199f](https://github.com/zelenia-labs/marble-finances/commit/4dc199ff4abdca3921bc83aadfda35de361e0356))
+* modernize dependencies, accessibility, signal forms, and architecture ([#46](https://github.com/zelenia-labs/marble-finances/issues/46)) ([92e85a0](https://github.com/zelenia-labs/marble-finances/commit/92e85a0dd2338ea9258e9e911324ce963bafc589))
+
 ## [2.2.0](https://github.com/zelenia-labs/marble-finances/compare/v2.1.0...v2.2.0) (2026-12-07)
 
 
