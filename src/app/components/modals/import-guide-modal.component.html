@@ -104,7 +104,13 @@
         </div>
       </div>
     } @else {
-      <div role="tabpanel" class="space-y-4 text-left">
+      <form
+        role="tabpanel"
+        class="space-y-4 text-left"
+        (submit)="onValidateSubmit($event)"
+        toolname="validate_portfolio_import"
+        tooldescription="Validate CSV or JSON portfolio data before importing"
+      >
         <div class="flex flex-wrap items-center justify-between gap-3">
           <fieldset class="flex items-center gap-4 border-0 p-0 m-0">
             <legend class="sr-only">CSV amount units</legend>
@@ -159,15 +165,14 @@
           <textarea
             id="importRawTextarea"
             rows="6"
-            [value]="rawInput()"
-            (input)="onInputChanged($event)"
+            [formField]="validatorForm.rawInput"
+            (input)="onRawInputCleared()"
             placeholder="month,section,category,item,amount,note,type"
             class="w-full rounded-2xl border border-gray-200 p-3 text-xs font-mono text-slate focus:border-slate outline-none"
           ></textarea>
           <div class="flex justify-end mt-2">
             <button
-              type="button"
-              (click)="runValidation()"
+              type="submit"
               class="px-6 py-2.5 rounded-md bg-slate text-white text-[14px] font-bold hover:bg-black shadow-sm transition-all interactive-element"
             >
               Validate Data
@@ -228,7 +233,7 @@
             </div>
           }
         }
-      </div>
+      </form>
     }
   </div>
 </app-modal>

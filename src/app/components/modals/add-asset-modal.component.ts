@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { FormsModule } from '@angular/forms';
+import { form, FormField, min, required } from '@angular/forms/signals';
 import { calculateMonthlyFlowBudget, clampFlowAmountToBudget } from '../../services/finance-calculator.service';
 import { FinanceStore, formatHumanUSD } from '../../store/finance.store';
 import { hslToHex } from '../../utils/color.util';
@@ -20,23 +20,28 @@ import { ModalComponent, ModalButton } from './modal.component';
 
 @Component({
   selector: 'app-add-asset-modal',
-  imports: [FormsModule, ModalComponent],
+  imports: [FormField, ModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './add-asset-modal.component.html',
   host: {
     '(window:mouseup)': 'endDrag()',
     '(window:touchend)': 'endDrag()',
-    '(window:keydown.enter)': 'onEnter()',
   },
 })
 export class AddAssetModalComponent {
   store = inject(FinanceStore);
   private destroyRef = inject(DestroyRef);
 
-  assetName = signal('');
-  assetAmount = signal<number | null>(null);
+  itemModel = signal({ name: '', amount: 0, customFlowCategory: '' });
+  itemForm = form(this.itemModel, (s) => {
+    required(s.name);
+    min(s.amount, 0);
+  });
+
+  assetName = computed(() => this.itemModel().name);
+  assetAmount = computed<number>(() => this.itemModel().amount);
   flowCategory = signal('fixed');
-  customFlowCategory = signal('');
+  customFlowCategory = computed(() => this.itemModel().customFlowCategory);
   currentHue = signal(180);
   private wheelRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private otherFocusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -106,17 +111,16 @@ export class AddAssetModalComponent {
       untracked(() => {
         if (isOpen) {
           if (this.store.addModalMode() === 'palette') {
-            this.assetName.set('');
-            this.assetAmount.set(null);
+            this.itemModel.update((m) => ({ ...m, name: '', amount: 0 }));
             focusTimer = setTimeout(() => this.nameInput()?.nativeElement?.focus(), 80);
           }
           if (type === 'flow-expense') {
             this.flowCategory.set('fixed');
-            this.customFlowCategory.set('');
+            this.itemModel.update((m) => ({ ...m, customFlowCategory: '' }));
           }
           if (type === 'flow-savings') {
             this.flowCategory.set('general');
-            this.customFlowCategory.set('');
+            this.itemModel.update((m) => ({ ...m, customFlowCategory: '' }));
           }
         }
       });
@@ -274,7 +278,8 @@ export class AddAssetModalComponent {
     this.isDragging = false;
   }
 
-  onEnter() {
+  onSubmit(event: Event) {
+    event.preventDefault();
     if (this.store.isAddModalOpen()) {
       this.confirmCreate();
     }
@@ -295,7 +300,7 @@ export class AddAssetModalComponent {
 
   useRemainingFlowBudget() {
     const rem = Math.max(0, this.flowBudget().remaining);
-    this.assetAmount.set(rem);
+    this.itemModel.update((m) => ({ ...m, amount: rem }));
   }
 
   confirmCreate() {

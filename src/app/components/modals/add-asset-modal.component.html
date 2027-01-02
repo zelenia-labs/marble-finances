@@ -4,20 +4,25 @@
    [buttons]="addButtons()"
    (dismiss)="store.closeAddModal()">
 
-   <div class="outline-none">
+   <form
+      class="outline-none"
+      (submit)="onSubmit($event)"
+      toolname="add_portfolio_item"
+      tooldescription="Add a new asset, subcategory, expense, or savings item to the active month"
+   >
       <label for="add-asset-name" class="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Name</label>
-      <input #nameInput id="add-asset-name" type="text" [ngModel]="assetName()" (ngModelChange)="assetName.set($event)"
+      <input #nameInput id="add-asset-name" type="text" [formField]="itemForm.name"
          class="w-full border-b-2 border-slate/10 focus:border-slate outline-none text-2xl font-bold text-slate pb-2 mb-6 transition-colors interactive-element"
          autocomplete="off">
 
       <label for="add-asset-amount" class="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Amount</label>
-      <input id="add-asset-amount" type="number" [ngModel]="assetAmount()" (ngModelChange)="assetAmount.set($event)"
+      <input id="add-asset-amount" type="number" [formField]="itemForm.amount"
          (keydown)="preventInvalidChars($event)"
          class="w-full border-b-2 border-slate/10 focus:border-slate outline-none text-2xl font-bold text-slate pb-2 transition-colors interactive-element"
          autocomplete="off">
       <div class="mt-2 mb-8 min-h-[1.2em] flex items-center justify-between gap-2 flex-wrap">
-         @if (assetAmount() !== null && assetAmount() !== undefined) {
-            <span class="text-[14px] font-black text-gray-600/70">{{ formatUSD(assetAmount()!) }}</span>
+         @if (assetAmount() > 0) {
+            <span class="text-[14px] font-black text-gray-600/70">{{ formatUSD(assetAmount()) }}</span>
          }
          @if (store.addModalType().startsWith('flow') && flowBudget().hasBudgetLimit) {
             <div class="flex items-center gap-2 ml-auto">
@@ -90,7 +95,7 @@
          <div class="flex items-center w-full justify-between mt-2 px-2">
             <div class="flex flex-col">
                <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Custom Hex</p>
-               <p [style.color]="store.tempCustomColor()" class="text-base font-mono font-bold">{{ store.tempCustomColor() }}</p>
+               <p class="text-base font-mono font-bold text-slate">{{ store.tempCustomColor() }}</p>
             </div>
             <button type="button" (click)="confirmCustomColor()"
                class="w-7 h-7 rounded-[2px] shadow-sm cursor-pointer transition-transform hover:scale-105 border border-black/10 interactive-element"
@@ -140,12 +145,13 @@
       @if (flowCategory() === 'other') {
       <div class="mt-8 mb-4">
          <label for="custom-subcategory-name" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Subcategory Name</label>
-         <input #otherInput id="custom-subcategory-name" type="text" [ngModel]="customFlowCategory()" (ngModelChange)="customFlowCategory.set($event)"
+         <input #otherInput id="custom-subcategory-name" type="text" [formField]="itemForm.customFlowCategory"
             class="w-full border-b-2 border-border-interactive focus:border-slate outline-none text-2xl font-bold text-slate pb-2 transition-colors interactive-element"
             autocomplete="off">
       </div>
       }
       }
-   </div>
+      <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
+   </form>
 
 </app-modal>

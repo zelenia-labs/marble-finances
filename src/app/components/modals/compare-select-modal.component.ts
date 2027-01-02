@@ -7,14 +7,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { form, FormField, required } from '@angular/forms/signals';
 
-import { FinanceStore } from '../../store/finance.store';
 import { FullMonthDatePipe } from '../../pipes/full-month-date.pipe';
-import { ModalComponent, ModalButton } from './modal.component';
+import { FinanceStore } from '../../store/finance.store';
+import { ModalButton, ModalComponent } from './modal.component';
 
 @Component({
   selector: 'app-compare-select-modal',
-  imports: [ModalComponent, FullMonthDatePipe],
+  imports: [ModalComponent, FullMonthDatePipe, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal
@@ -23,7 +24,12 @@ import { ModalComponent, ModalButton } from './modal.component';
       [buttons]="compareButtons()"
       (dismiss)="close()"
     >
-      <div class="flex flex-col gap-6">
+      <form
+        class="flex flex-col gap-6"
+        (submit)="onSubmit($event)"
+        toolname="compare_months"
+        tooldescription="Select two recorded months to compare portfolio performance"
+      >
         <div>
           <label
             for="baseMonthSelect"
@@ -32,11 +38,12 @@ import { ModalComponent, ModalButton } from './modal.component';
           >
           <select
             id="baseMonthSelect"
+            [formField]="compareForm.baseId"
             (change)="setBaseId($event)"
             class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-[14px] font-bold text-slate focus:ring-2 focus:ring-inset focus:ring-slate/20 outline-none cursor-pointer"
           >
             @for (m of reversedMonths(); track m.id) {
-              <option [value]="m.id" [selected]="m.id === baseId()">{{ m.date | fullMonthDate }}</option>
+              <option [value]="m.id">{{ m.date | fullMonthDate }}</option>
             }
           </select>
         </div>
@@ -49,40 +56,43 @@ import { ModalComponent, ModalButton } from './modal.component';
           >
           <select
             id="targetMonthSelect"
-            (change)="setTargetId($event)"
+            [formField]="compareForm.targetId"
             class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-[14px] font-bold text-slate focus:ring-2 focus:ring-inset focus:ring-slate/20 outline-none cursor-pointer"
           >
             @for (m of reversedMonths(); track m.id) {
-              <option
-                [value]="m.id"
-                [selected]="m.id === targetId()"
-                [disabled]="m.id === baseId()"
-              >
+              <option [value]="m.id" [disabled]="m.id === baseId()">
                 {{ m.date | fullMonthDate }}
               </option>
             }
           </select>
         </div>
-      </div>
+        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
+      </form>
     </app-modal>
   `,
 })
 export class CompareSelectModalComponent {
   store = inject(FinanceStore);
 
-  baseId = signal<string>('');
-  targetId = signal<string>('');
+  compareModel = signal({ baseId: '', targetId: '' });
+  compareForm = form(this.compareModel, (s) => {
+    required(s.baseId);
+    required(s.targetId);
+  });
+
+  baseId = computed(() => this.compareModel().baseId);
+  targetId = computed(() => this.compareModel().targetId);
 
   reversedMonths = computed(() => [...this.store.months()].reverse());
 
   compareButtons = computed<ModalButton[]>(() => [
     { label: 'Cancel', type: 'secondary', action: () => this.close() },
-    { 
-      label: 'Compare', 
-      type: 'slate', 
+    {
+      label: 'Compare',
+      type: 'slate',
       disabled: !this.baseId() || !this.targetId() || this.baseId() === this.targetId(),
-      action: () => this.confirm() 
-    }
+      action: () => this.confirm(),
+    },
   ]);
 
   constructor() {
@@ -91,14 +101,8 @@ export class CompareSelectModalComponent {
         const months = untracked(() => this.store.months());
         if (months.length > 0) {
           const lastMonthId = months[months.length - 1].id;
-          this.baseId.set(lastMonthId);
-
-          // Auto-select the month immediately preceding the last month
-          if (months.length > 1) {
-            this.targetId.set(months[months.length - 2].id);
-          } else {
-            this.targetId.set('');
-          }
+          const prevMonthId = months.length > 1 ? months[months.length - 2].id : '';
+          this.compareModel.set({ baseId: lastMonthId, targetId: prevMonthId });
         }
       }
     });
@@ -106,21 +110,20 @@ export class CompareSelectModalComponent {
 
   setBaseId(e: Event) {
     const newBaseId = (e.target as HTMLSelectElement).value;
-    this.baseId.set(newBaseId);
-
-    // Auto-select the month immediately preceding the base month for MTM context
     const months = this.store.months();
     const baseIdx = months.findIndex((m) => m.id === newBaseId);
-
-    if (baseIdx > 0) {
-      this.targetId.set(months[baseIdx - 1].id);
-    } else {
-      this.targetId.set(''); // No preceding month available
-    }
+    const nextTargetId = baseIdx > 0 ? months[baseIdx - 1].id : '';
+    this.compareModel.set({ baseId: newBaseId, targetId: nextTargetId });
   }
 
   setTargetId(e: Event) {
-    this.targetId.set((e.target as HTMLSelectElement).value);
+    const nextTargetId = (e.target as HTMLSelectElement).value;
+    this.compareModel.update((m) => ({ ...m, targetId: nextTargetId }));
+  }
+
+  onSubmit(event: Event) {
+    event.preventDefault();
+    this.confirm();
   }
 
   close() {
