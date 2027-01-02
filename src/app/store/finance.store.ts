@@ -11,6 +11,7 @@ import { FinanceCalculatorService, clampFlowAmountToBudget } from '../services/f
 import { FinanceMutationService } from '../services/finance-mutation.service';
 import { FinancePersistenceService } from '../services/finance-persistence.service';
 import { computePortfolioHash } from '../utils/portfolio-hash.util';
+import { withWorkspaceUi, WorkspaceUiState } from './with-workspace-ui.feature';
 
 export interface Asset {
   id: string;
@@ -148,48 +149,24 @@ export interface MarbleFinancesState {
   activeChartIndex: number;
 }
 
-const initialState: MarbleFinancesState = {
+type DomainFinancesState = Omit<MarbleFinancesState, keyof WorkspaceUiState>;
+
+const initialState: DomainFinancesState = {
   months: [],
   marbleMultiplier: 1000,
-  isSettingsOpen: false,
-  isFlowPanelOpen: false,
-  newAssetColor: 'bg-asset-blue',
-  tempCustomColor: '#82C4C3',
   customColors: [],
   forwardTarget: null,
   deleteTarget: null,
-  activeMenuId: null,
-  isAddModalOpen: false,
-  isDeleteModalOpen: false,
-  isTimelineOpen: false,
-  isChartsModalOpen: false,
-  addModalMode: 'palette',
-  addModalType: 'asset',
-  activeModalMonthIndex: 0,
-  activeTimelineIndex: 0,
-  addBreakdownParentIndex: null,
   versionSummaries: {},
   autoApplyForward: false,
-  isCompareModalOpen: false,
   compareState: null,
-  isCompareRibbonVisible: false,
   assetsGridSize: 5,
   flowGridSize: 5,
   changelog: [],
-  isHistoryOpen: false,
   revertTarget: null,
-  isRevertModalOpen: false,
   hasUnsavedChanges: false,
   baselineHash: '',
-  isUnloadModalOpen: false,
-  deleteMonthIndex: null,
   isInitialLoading: true,
-  isImportModalOpen: false,
-  importModalTab: 'guide',
-  importInitialText: '',
-  importInitialFileName: '',
-  unlockedMonthIds: [],
-  activeChartIndex: 0,
 };
 
 export { formatHumanUSD } from '../utils/financial-format.util';
@@ -201,6 +178,7 @@ export function sumAssets(assetCategories: AssetCategory[]): number {
 export const FinanceStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
+  withWorkspaceUi(),
   // Block 1: Basic State Management & Persistence Helpers
   withMethods((store,
     persistence = inject(FinancePersistenceService)
@@ -384,13 +362,6 @@ export const FinanceStore = signalStore(
         importInitialFileName: initialFileName,
       });
     },
-    closeImportModal() {
-      patchState(store, {
-        isImportModalOpen: false,
-        importInitialText: '',
-        importInitialFileName: '',
-      });
-    },
     reconcileUnsavedState() {
       const baseline = store.baselineHash();
       if (!baseline) return;
@@ -522,15 +493,15 @@ export const FinanceStore = signalStore(
       store.promptForwardUpdate({ type: 'toggleActionItem', monthIdx, idx: 0, targetId: id, value: !item.completed });
     },
     addNote(monthIdx: number, catIdx: number, assetIdx: number) {
-      const asset = store.months()[monthIdx].assetCategories[catIdx].assets[assetIdx];
-      const newNote = prompt('Enter note:', asset.note || '') || '';
-      store.promptForwardUpdate({
-        type: 'assetNote',
-        monthIdx,
-        idx: catIdx,
-        subIdx: assetIdx,
-        targetId: asset.id,
-        value: newNote,
+      const asset = store.months()[monthIdx]?.assetCategories[catIdx]?.assets[assetIdx];
+      if (!asset) return;
+      patchState(store, (s) => {
+        const months = structuredClone(s.months);
+        const target = months[monthIdx]?.assetCategories[catIdx]?.assets[assetIdx];
+        if (target && (target.note === null || target.note === undefined)) {
+          target.note = '';
+        }
+        return { months };
       });
     },
   })),
@@ -589,7 +560,6 @@ export const FinanceStore = signalStore(
   })),
   // Block 6: UI State & Modals
   withMethods((store) => ({
-    setSettingsOpen(isOpen: boolean) { patchState(store, { isSettingsOpen: isOpen }); },
     setMarbleMultiplier(val: number) {
       patchState(store, (s) => {
         const baseline = s.baselineHash;
@@ -608,13 +578,8 @@ export const FinanceStore = signalStore(
         activeChartIndex: 0,
       }));
     },
-    setActiveChartIndex(index: number) {
-      patchState(store, { activeChartIndex: index === 1 ? 1 : 0 });
-    },
-    setActiveMenuId(activeMenuId: string | null) { patchState(store, { activeMenuId }); },
     toggleHistory() { patchState(store, (s) => ({ isHistoryOpen: !s.isHistoryOpen })); },
     toggleTimeline() { patchState(store, (s) => ({ isTimelineOpen: !s.isTimelineOpen })); },
-    setActiveTimelineIndex(idx: number) { patchState(store, { activeTimelineIndex: idx }); },
     closeRevertModal() { patchState(store, { isRevertModalOpen: false, revertTarget: null }); },
     promptRevert(item: ChangelogEntry) {
       patchState(store, { revertTarget: item, isRevertModalOpen: true, isHistoryOpen: false });
@@ -633,8 +598,6 @@ export const FinanceStore = signalStore(
       }
       store.unloadData();
     },
-    setTempCustomColor(color: string) { patchState(store, { tempCustomColor: color }); },
-    setAddModalMode(mode: 'palette' | 'custom') { patchState(store, { addModalMode: mode }); },
     setNewAssetColor(color: string) { patchState(store, { newAssetColor: color }); },
     confirmPaletteColor(color: string) { patchState(store, { newAssetColor: color }); },
     selectColorRef(color: string) { patchState(store, { newAssetColor: color, addModalMode: 'palette' as const }); },
@@ -664,7 +627,6 @@ export const FinanceStore = signalStore(
     openAddBreakdownModal(monthIndex: number, categoryIndex: number) {
       patchState(store, { isAddModalOpen: true, addModalType: 'breakdown', activeModalMonthIndex: monthIndex, addBreakdownParentIndex: categoryIndex });
     },
-    closeAddModal() { patchState(store, { isAddModalOpen: false, addBreakdownParentIndex: null }); },
     openDeleteModal(monthIndex: number, type: 'asset' | 'flow', index: number, subIndex: number | null = null) {
       patchState(store, { isDeleteModalOpen: true, deleteTarget: { monthIndex, type, index, subIndex } });
     },
@@ -747,7 +709,6 @@ export const FinanceStore = signalStore(
     clearComparison() { patchState(store, { compareState: null, isCompareRibbonVisible: false }); },
     setCompareRibbonVisible(visible: boolean) { patchState(store, { isCompareRibbonVisible: visible }); },
     openCompareModal() { patchState(store, { isCompareModalOpen: true }); },
-    closeCompareModal() { patchState(store, { isCompareModalOpen: false }); },
     promptDeleteMonth(monthIndex: number) {
       patchState(store, { deleteMonthIndex: monthIndex });
     },
@@ -820,24 +781,65 @@ export const FinanceStore = signalStore(
     chartData: computed(() => calculator.formatChartData(store.months())),
     changelogInverse: computed(() => [...store.changelog()].reverse()),
   })),
-  withHooks((store, persistence = inject(FinancePersistenceService)) => ({
-    onInit() {
-      void store.loadInitialState();
-      effect(() => {
-        const state = {
-          months: persistence.sanitizeMonths(store.months()),
-          marbleMultiplier: store.marbleMultiplier(),
-          assetsGridSize: store.assetsGridSize(),
-          flowGridSize: store.flowGridSize(),
-          customColors: store.customColors(),
-          hasUnsavedChanges: store.hasUnsavedChanges(),
-          baselineHash: store.baselineHash(),
-        };
-        persistence.saveMainState(state);
-      });
-      effect(() => {
-        persistence.saveChangelog(store.changelog());
-      });
-    }
-  }))
+  withHooks((store, persistence = inject(FinancePersistenceService)) => {
+    let persistTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingState: Record<string, unknown> | null = null;
+
+    const flushPendingState = () => {
+      if (persistTimer !== null) {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+      }
+      if (pendingState !== null) {
+        const toSave = pendingState;
+        pendingState = null;
+        persistence.saveMainState(toSave);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        flushPendingState();
+      }
+    };
+
+    return {
+      onInit() {
+        if (typeof window !== 'undefined') {
+          window.addEventListener('pagehide', flushPendingState);
+          document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+        void store.loadInitialState();
+        effect(() => {
+          if (store.isInitialLoading()) return;
+          pendingState = {
+            months: persistence.sanitizeMonths(store.months()),
+            marbleMultiplier: store.marbleMultiplier(),
+            assetsGridSize: store.assetsGridSize(),
+            flowGridSize: store.flowGridSize(),
+            customColors: store.customColors(),
+            hasUnsavedChanges: store.hasUnsavedChanges(),
+            baselineHash: store.baselineHash(),
+          };
+          if (persistTimer !== null) {
+            clearTimeout(persistTimer);
+          }
+          persistTimer = setTimeout(() => {
+            flushPendingState();
+          }, 250);
+        });
+        effect(() => {
+          if (store.isInitialLoading()) return;
+          persistence.saveChangelog(store.changelog());
+        });
+      },
+      onDestroy() {
+        flushPendingState();
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pagehide', flushPendingState);
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        }
+      },
+    };
+  })
 );

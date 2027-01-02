@@ -1,4 +1,4 @@
-import { NgOptimizedImage } from '@angular/common';
+import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +28,7 @@ import { SettingsModalComponent } from './components/settings-modal/settings-mod
 import { ModalComponent, ModalButton } from './components/modals/modal.component';
 import { TimelinePanelComponent } from './components/panel/timeline-panel.component';
 import { HistoryPanelComponent } from './components/panel/history-panel.component';
+import { CanvasViewportService } from './services/canvas-viewport.service';
 import { TooltipService } from './services/tooltip.service';
 import { FinanceStore } from './store/finance.store';
 import { CANVAS_SCALE } from './utils/canvas-scale.token';
@@ -70,6 +71,8 @@ import { SignedPercentPipe } from './pipes/signed-percent.pipe';
 export class App {
   store = inject(FinanceStore);
   tooltipService = inject(TooltipService);
+  private readonly viewport = inject(CanvasViewportService);
+  private readonly document = inject(DOCUMENT);
   private destroyRef = inject(DestroyRef);
 
   readonly currentYear = new Date().getFullYear();
@@ -109,7 +112,7 @@ export class App {
   );
 
   ghostRowHeight = signal<number>(1600);
-  hasFocusedMonth = signal<boolean>(true);
+  hasFocusedMonth = this.viewport.hasFocusedMonth;
 
   calendarGroups = computed(() => {
     const groups = this.store.monthsByYear().map((group) => ({
@@ -152,7 +155,7 @@ export class App {
       const rafId = requestAnimationFrame(() => {
         let maxHeight = 0;
         for (const item of prevGroup.items) {
-          const el = document.getElementById('month-board-' + item.index);
+          const el = this.document.getElementById('month-board-' + item.index);
           if (el && el.offsetHeight > maxHeight) {
             maxHeight = el.offsetHeight;
           }
@@ -175,8 +178,8 @@ export class App {
           // Delay to ensure the overlay is rendered and measured
           let ribbonTimer: ReturnType<typeof setTimeout> | null = null;
           const measureTimer = setTimeout(() => {
-            const target = document.getElementById('month-board-' + idx);
-            const overlay = document.querySelector('app-comparison-overlay') as HTMLElement;
+            const target = this.document.getElementById('month-board-' + idx);
+            const overlay = this.document.querySelector('app-comparison-overlay') as HTMLElement;
 
             if (target) {
               const padding = 40;
@@ -242,7 +245,7 @@ export class App {
         const idx = months.findIndex((m) => m.id === lastBaseId);
         if (idx !== -1) {
           const timer = setTimeout(() => {
-            const target = document.getElementById('month-board-' + idx);
+            const target = this.document.getElementById('month-board-' + idx);
             if (target) {
               const board = target.querySelector('app-month-board > section') as HTMLElement;
               this.centerOnBoard(board || target, true, undefined, idx);
@@ -258,6 +261,7 @@ export class App {
     let initialFramingDone = false;
     effect((onCleanup) => {
       const months = this.store.months();
+      this.viewport.invalidateBoardRectsCache();
       if (months.length > 0 && !initialFramingDone) {
         initialFramingDone = true;
         this.scheduleInitialFraming();
@@ -282,13 +286,13 @@ export class App {
     });
   }
 
-  scale = signal<number>(1);
-  panX = signal<number>(0);
-  panY = signal<number>(0);
-  canvasTransform = signal<string>('translate(0px, 0px) scale(1)');
+  scale = this.viewport.scale;
+  panX = this.viewport.panX;
+  panY = this.viewport.panY;
+  canvasTransform = this.viewport.canvasTransform;
   isPanningCanvas = signal<boolean>(false);
-  isCanvasReady = signal<boolean>(false);
-  isAnimatingPan = signal<boolean>(false);
+  isCanvasReady = this.viewport.isCanvasReady;
+  isAnimatingPan = this.viewport.isAnimatingPan;
   isZoomControlsVisible = signal<boolean>(false);
   isOverflowOpen = signal<boolean>(false);
 
@@ -326,7 +330,7 @@ export class App {
 
       frame++;
       const idx = this.store.months().length - 1;
-      const target = document.getElementById('month-board-' + idx);
+      const target = this.document.getElementById('month-board-' + idx);
       const board = (target?.querySelector('app-month-board > section') as HTMLElement | null) || target;
       const measured = !!board && board.offsetWidth > 0 && board.offsetHeight > 0;
 
@@ -364,15 +368,7 @@ export class App {
     board: HTMLElement,
     wrapper: HTMLElement | null,
   ): { offsetL: number; offsetT: number } {
-    let offsetL = 0;
-    let offsetT = 0;
-    let el: HTMLElement | null = board;
-    while (el && el !== wrapper) {
-      offsetL += el.offsetLeft;
-      offsetT += el.offsetTop;
-      el = el.offsetParent as HTMLElement | null;
-    }
-    return { offsetL, offsetT };
+    return this.viewport.getBoardOffset(board, wrapper);
   }
 
   private updateTransform() {
@@ -391,7 +387,7 @@ export class App {
 
   jumpToTimelineIndex(idx: number) {
     this.hasUserInteracted = true;
-    const target = document.getElementById('month-board-' + idx);
+    const target = this.document.getElementById('month-board-' + idx);
     if (target) {
       const board = target.querySelector('app-month-board > section') as HTMLElement;
       this.centerOnBoard(board || target, true, undefined, idx);
@@ -402,49 +398,7 @@ export class App {
     const mainArea = this.mainArea();
     if (this.isAnimatingPan() || !mainArea) return;
 
-    const viewportEl = mainArea.nativeElement;
-    const viewW = viewportEl.clientWidth;
-    const viewH = viewportEl.clientHeight;
-    if (viewW === 0 && viewH === 0) return;
-
-    const wrapper = viewportEl.querySelector('#canvas-wrapper') as HTMLElement | null;
-    const boardWrappers = Array.from(
-      viewportEl.querySelectorAll<HTMLElement>('[id^="month-board-"]'),
-    );
-    if (boardWrappers.length === 0) return;
-
-    const screenCenterX = viewW / 2;
-    const screenCenterY = viewH / 2;
-    const s = this.scale();
-    const px = this.panX();
-    const py = this.panY();
-
-    let focusedIdx = -1;
-
-    for (const wrapperEl of boardWrappers) {
-      const monthIdx = Number(wrapperEl.id.replace('month-board-', ''));
-      if (!Number.isInteger(monthIdx)) continue;
-
-      const board =
-        (wrapperEl.querySelector('app-month-board > section') as HTMLElement | null) || wrapperEl;
-      if (board.offsetWidth === 0 && board.offsetHeight === 0) continue;
-
-      const { offsetL, offsetT } = this.getBoardOffset(board, wrapper);
-      const bLeft = offsetL * s + px;
-      const bTop = offsetT * s + py;
-      const bRight = (offsetL + board.offsetWidth) * s + px;
-      const bBottom = (offsetT + board.offsetHeight) * s + py;
-
-      if (
-        screenCenterX >= bLeft &&
-        screenCenterX <= bRight &&
-        screenCenterY >= bTop &&
-        screenCenterY <= bBottom
-      ) {
-        focusedIdx = monthIdx;
-        break;
-      }
-    }
+    const focusedIdx = this.viewport.findFocusedMonthIndex(mainArea.nativeElement);
 
     if (focusedIdx !== -1) {
       this.hasFocusedMonth.set(true);
@@ -499,7 +453,7 @@ export class App {
   zoomToFitAll() {
     this.lastCenteredMonthIndex = null;
     this.lastCenteredMode = null;
-    const wrapper = document.getElementById('canvas-wrapper');
+    const wrapper = this.document.getElementById('canvas-wrapper');
     if (!wrapper) return;
 
     const screenW = window.innerWidth;
@@ -524,7 +478,7 @@ export class App {
 
   jumpToLatestMonth(animate = true) {
     const idx = this.store.months().length - 1;
-    const target = document.getElementById('month-board-' + idx);
+    const target = this.document.getElementById('month-board-' + idx);
     if (target) {
       const board = target.querySelector('app-month-board > section') as HTMLElement;
       this.centerOnBoard(board || target, animate, undefined, idx);
@@ -573,13 +527,14 @@ export class App {
   }
 
   onWindowResize() {
+    this.viewport.invalidateBoardRectsCache();
     if (this.lastCenteredMonthIndex === null || this.store.compareState()) return;
     const idx = this.lastCenteredMonthIndex;
     if (this.lastCenteredMode === 'focus') {
       this.focusMonthDetails(idx, false);
       return;
     }
-    const target = document.getElementById('month-board-' + idx);
+    const target = this.document.getElementById('month-board-' + idx);
     if (target) {
       const board = target.querySelector('app-month-board > section') as HTMLElement;
       this.centerOnBoard(board || target, false, undefined, idx);
@@ -645,7 +600,7 @@ export class App {
     const months = this.store.months();
     if (months.length === 0) return;
     const targetIdx = idx ?? Math.min(Math.max(0, this.store.activeTimelineIndex()), months.length - 1);
-    const target = document.getElementById('month-board-' + targetIdx);
+    const target = this.document.getElementById('month-board-' + targetIdx);
     if (!target) return;
     const board = (target.querySelector('app-month-board > section') as HTMLElement) || target;
 
@@ -807,10 +762,6 @@ export class App {
     this.store.toggleCharts(true);
   }
 
-  openVisualizeModal() {
-    this.store.toggleCharts(true);
-  }
-
   openSettings() {
     this.isOverflowOpen.set(false);
     this.store.setSettingsOpen(true);
@@ -828,7 +779,7 @@ export class App {
 
     setTimeout(() => {
       const idx = this.store.months().length - 1;
-      const target = document.getElementById('month-board-' + idx);
+      const target = this.document.getElementById('month-board-' + idx);
       if (target) {
         const board = target.querySelector('app-month-board > section') as HTMLElement;
         this.centerOnBoard(board || target, true, undefined, idx);
@@ -903,7 +854,7 @@ export class App {
 
     setTimeout(() => {
       const newIdx = this.store.months().findIndex((m) => m.date === dateStr);
-      const target = newIdx !== -1 ? document.getElementById('month-board-' + newIdx) : null;
+      const target = newIdx !== -1 ? this.document.getElementById('month-board-' + newIdx) : null;
       const targetBoard =
         (target?.querySelector('app-month-board > section') as HTMLElement | null) || target;
       if (targetBoard) this.centerOnBoard(targetBoard, true, undefined, newIdx);

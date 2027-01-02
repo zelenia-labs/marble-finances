@@ -360,5 +360,28 @@ describe('FinancePersistenceService', () => {
       expect(() => service.saveChangelog([])).not.toThrow();
       expect(warnSpy).toHaveBeenCalledTimes(2);
     });
+
+    it('should trim oldest changelog entries when serialized size exceeds 512KB', () => {
+      let savedValue = '';
+      const mockStorage = {
+        setItem: (_k: string, v: string) => {
+          savedValue = v;
+        },
+      };
+      vi.stubGlobal('sessionStorage', mockStorage);
+
+      const largeDetails = 'x'.repeat(200 * 1024);
+      const entries = [
+        { id: 'c_1', label: 'Oldest', details: largeDetails, timestamp: 1, months: [], multiplier: 1000, customColors: [] },
+        { id: 'c_2', label: 'Middle', details: largeDetails, timestamp: 2, months: [], multiplier: 1000, customColors: [] },
+        { id: 'c_3', label: 'Newest', details: largeDetails, timestamp: 3, months: [], multiplier: 1000, customColors: [] },
+      ];
+
+      service.saveChangelog(entries);
+      expect(savedValue.length).toBeLessThanOrEqual(512 * 1024);
+      const parsed = JSON.parse(savedValue) as { id: string }[];
+      expect(parsed.some((e) => e.id === 'c_1')).toBe(false);
+      expect(parsed[parsed.length - 1]?.id).toBe('c_3');
+    });
   });
 });
